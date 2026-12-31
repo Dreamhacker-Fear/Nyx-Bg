@@ -1,11 +1,19 @@
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, dialog, powerMonitor } = require('electron');
 const { execFile } = require('child_process');
+const { pathToFileURL } = require('url');
+const fs = require('fs');
 const path = require('path');
 
-let win, controls, tray, quitting = false;
-let colours = { a: '#9fd8ff', b: '#ffffff', bg: '#000000', bg2: '#000000' }; // kept while the app runs
-const preload = path.join(__dirname, 'preload.js');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
+const preload = path.join(__dirname, 'preload.js');
+const icon = path.join(__dirname, 'build', 'icon.png');
+const DEFAULTS = {
+  a: '#9fd8ff', b: '#ffffff', bg: '#000000', bg2: '#000000',
+  imageFile: '', dim: 30, wallpaper: true, batteryPause: true, paused: false
+};
+let settings = { ...DEFAULTS };
+let win, ui, tray, quitting = false;
 
 function attachToDesktop(hwnd) {
   const ps = String.raw`
@@ -46,71 +54,133 @@ $child = [IntPtr]::new([Int64]::Parse('__HWND__', [Globalization.NumberStyles]::
   });
 }
 
-// The wallpaper sits behind the desktop icons, so the wheels get their own window.
-function showControls() {
-  if (controls) { controls.show(); controls.focus(); return; }
-  const area = screen.getPrimaryDisplay().workArea;
-  const width = 860, height = 300;
-  controls = new BrowserWindow({
-    width, height, x: area.x + area.width - width - 16, y: area.y + area.height - height - 16,
-    useContentSize: true, resizable: false, maximizable: false, fullscreenable: false,
-    title: 'NYX SIGNAL', backgroundColor: '#05080c',
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+
+function loadSettings() {
+  try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch {}
+  if (settings.imageFile && !fs.existsSync(settings.imageFile)) settings.imageFile = '';
+  settings.paused = false;
+}
+
+// portable builds run from a temp folder, so start-up has to point at the real exe
+const loginTarget = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--hidden'] });
+
+// what the pages need to draw
+function look() {
+  const onBattery = settings.batteryPause && powerMonitor.isOnBatteryPower();
+  return {
+    a: settings.a, b: settings.b, bg: settings.bg, bg2: settings.bg2, dim: settings.dim,
+    image: settings.imageFile ? pathToFileURL(settings.imageFile).href : '',
+    paused: settings.paused || onBattery
+  };
+}
+
+function state() {
+  return { ...settings, look: look(), startup: app.getLoginItemSettings(loginTarget()).openAtLogin };
+}
+
+function publish() {
+  win?.webContents.send('settings', look());
+  ui?.webContents.send('state', state());
+}
+
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => fs.writeFile(settingsFile(), JSON.stringify(settings), () => {}), 300);
+}
+
+function change(next) {
+  const hex = /^#[0-9a-f]{6}$/i;
+  for (const key of ['a', 'b', 'bg', 'bg2']) if (hex.test(next[key])) settings[key] = next[key];
+  for (const key of ['wallpaper', 'batteryPause', 'paused']) if (typeof next[key] === 'boolean') settings[key] = next[key];
+  if (Number.isFinite(next.dim)) settings.dim = Math.max(0, Math.min(90, next.dim));
+  if (next.imageFile === '') settings.imageFile = '';
+  if (typeof next.startup === 'boolean') app.setLoginItemSettings({ openAtLogin: next.startup, ...loginTarget() });
+  if (settings.wallpaper && !win) showWallpaper();
+  if (!settings.wallpaper && win) win.destroy();
+  save();
+  publish();
+  buildTray();
+}
+
+async function chooseImage() {
+  const result = await dialog.showOpenDialog(ui, {
+    title: 'Choose a background', properties: ['openFile'],
+    filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }]
+  });
+  if (result.canceled) return;
+  // keep a copy, so moving the original does not break the wallpaper
+  const source = result.filePaths[0];
+  const copy = path.join(app.getPath('userData'), 'background-' + Date.now() + path.extname(source).toLowerCase());
+  fs.copyFileSync(source, copy);
+  if (settings.imageFile) fs.rm(settings.imageFile, { force: true }, () => {});
+  settings.imageFile = copy;
+  save();
+  publish();
+}
+
+function showWallpaper() {
+  const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
+  win = new BrowserWindow({
+    x, y, width, height, frame: false, show: false, resizable: false,
+    movable: false, minimizable: false, maximizable: false, fullscreen: false,
+    skipTaskbar: true, focusable: false, backgroundColor: '#000000',
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  controls.setMenuBarVisibility(false);
-  controls.loadFile(path.join(__dirname, 'controls.html'));
-  // closing only hides it; reopen from the tray
-  controls.on('close', (e) => { if (!quitting) { e.preventDefault(); controls.hide(); } });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.once('ready-to-show', () => {
+    win.showInactive();
+    attachToDesktop(win.getNativeWindowHandle().readBigUInt64LE(0).toString(16));
+  });
+  win.on('closed', () => { win = null; });
 }
 
-function createTray() {
-  const size = 16, pixels = Buffer.alloc(size * size * 4); // BGRA dot
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    if (Math.hypot(x - 7.5, y - 7.5) < 7) pixels.set([255, 216, 159, 255], (y * size + x) * 4);
+function showApp() {
+  if (ui) { ui.show(); ui.focus(); return; }
+  ui = new BrowserWindow({
+    width: 1100, height: 720, minWidth: 900, minHeight: 600, useContentSize: true,
+    title: 'NYX Signal', icon, backgroundColor: '#1b1b1d', autoHideMenuBar: true,
+    webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  ui.setMenuBarVisibility(false);
+  ui.loadFile(path.join(__dirname, 'app.html'));
+  // closing keeps the wallpaper running; reopen from the tray
+  ui.on('close', (e) => { if (!quitting) { e.preventDefault(); ui.hide(); } });
+}
+
+function buildTray() {
+  if (!tray) {
+    tray = new Tray(nativeImage.createFromPath(icon).resize({ width: 16, height: 16 }));
+    tray.setToolTip('NYX Signal');
+    tray.on('click', showApp);
   }
-  tray = new Tray(nativeImage.createFromBitmap(pixels, { width: size, height: size }));
-  tray.setToolTip('NYX SIGNAL');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Colours', click: showControls },
+    { label: 'Open NYX Signal', click: showApp },
+    { label: 'Pause', type: 'checkbox', checked: settings.paused, click: (item) => change({ paused: item.checked }) },
+    { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]));
-  tray.on('click', showControls);
 }
 
-ipcMain.handle('colours:get', () => colours);
-ipcMain.on('colours:set', (e, next) => {
-  const hex = /^#[0-9a-f]{6}$/i;
-  if (!hex.test(next?.a) || !hex.test(next?.b) || !hex.test(next?.bg) || !hex.test(next?.bg2)) return;
-  colours = { a: next.a, b: next.b, bg: next.bg, bg2: next.bg2 };
-  win?.webContents.send('colours', colours);
-});
+ipcMain.handle('state:get', () => state());
+ipcMain.on('state:change', (e, next) => change(next || {}));
+ipcMain.handle('image:choose', chooseImage);
 
 const single = app.requestSingleInstanceLock();
 if (!single) app.quit();
-app.on('second-instance', showControls);
+app.on('second-instance', showApp);
 app.on('before-quit', () => { quitting = true; });
 
 app.whenReady().then(() => {
   if (!single) return;
-  const display = screen.getPrimaryDisplay();
-  const { x, y, width, height } = display.bounds;
-  win = new BrowserWindow({
-    x, y, width, height, frame:false, show:false, resizable:false,
-    movable:false, minimizable:false, maximizable:false, fullscreen:false,
-    skipTaskbar:true, focusable:false, backgroundColor:'#000000',
-    webPreferences:{ preload, contextIsolation:true, nodeIntegration:false, sandbox:true }
-  });
-  win.setMenuBarVisibility(false);
-  win.loadFile(path.join(__dirname,'index.html'));
-  win.once('ready-to-show', () => {
-    win.showInactive();
-    const raw = win.getNativeWindowHandle();
-    const hwnd = raw.readBigUInt64LE(0).toString(16);
-    attachToDesktop(hwnd);
-  });
-  win.on('closed', () => { win = null; });
-  createTray();
-  showControls();
+  loadSettings();
+  powerMonitor.on('on-battery', publish);
+  powerMonitor.on('on-ac', publish);
+  if (settings.wallpaper) showWallpaper();
+  buildTray();
+  if (!process.argv.includes('--hidden')) showApp();
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => {}); // the tray keeps it alive

@@ -1,5 +1,11 @@
-NYX SIGNAL — standalone Windows wallpaper
+NYX Signal for Windows
 
-Run NYX-SIGNAL-Portable.exe. No Lively Wallpaper, browser, Python, or separate wallpaper engine is required; the app bundles its own Chromium runtime.
+NYX-SIGNAL-Setup.exe installs the app with a Start menu entry.
+NYX-SIGNAL-Portable.exe runs without installing.
 
-The wallpaper is placed behind desktop icons. Windows only routes mouse input to the wallpaper where the desktop is exposed (not through icons or other open app windows). A small window holds four colour wheels (particle A and B, background top and bottom) with brightness sliders. Closing it only hides it; click the NYX SIGNAL tray icon to reopen it, or right-click the icon and choose Quit.
+The app window has a live preview, colour wheels for particles and background,
+your own background picture, and settings for start-up and battery.
+Closing the window keeps the wallpaper running. Quit from the tray icon.
+
+Windows does not pass mouse input through the desktop icons to the wallpaper,
+so play with the shapes in the preview.

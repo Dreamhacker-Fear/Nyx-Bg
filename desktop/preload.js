@@ -1,10 +1,14 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('nyxDesktop', {
-  onColours(apply) {
-    ipcRenderer.on('colours', (e, c) => apply(c));
-    ipcRenderer.invoke('colours:get').then(apply);
+  // wallpaper page
+  onSettings(apply) {
+    ipcRenderer.on('settings', (e, look) => apply(look));
+    ipcRenderer.invoke('state:get').then((s) => apply(s.look));
   },
-  getColours: () => ipcRenderer.invoke('colours:get'),
-  setColours: (c) => ipcRenderer.send('colours:set', c)
+  // app window
+  getState: () => ipcRenderer.invoke('state:get'),
+  onState: (apply) => ipcRenderer.on('state', (e, s) => apply(s)),
+  change: (next) => ipcRenderer.send('state:change', next),
+  chooseImage: () => ipcRenderer.invoke('image:choose')
 });

@@ -54,7 +54,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nyx-signal-windows-portable
-          path: desktop/dist/NYX-SIGNAL-Portable.exe
+          path: |
+            desktop/dist/NYX-SIGNAL-Portable.exe
+            desktop/dist/NYX-SIGNAL-Setup.exe
           if-no-files-found: error
   publish-downloads:
     runs-on: ubuntu-latest
@@ -74,4 +76,5 @@ jobs:
             dist/NYX.apk
             dist/NYX-SIGNAL-Windows.zip
             dist/NYX-SIGNAL-Portable.exe
+            dist/NYX-SIGNAL-Setup.exe
           fail_on_unmatched_files: true

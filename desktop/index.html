@@ -36,21 +36,25 @@ function size(){const d=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;
 addEventListener('resize',size);size();
 const P=Array.from({length:N},(_,i)=>({u:(i+.5)/N,v:(i*.6180339)%1,x:Math.random()*W,y:Math.random()*H,vx:0,vy:0,q:[0,0,0]}));
 let step=0,since=9,finger=null,broken=false,frame=0,T=0;
-// gradient from colour A to B, pre-built so the frame loop only looks strings up
+// look only: colours and background. The motion code is not touched by any of this.
 const shades=new Array(64);
-let fade,bgTop,bgBottom,blend='lighter';
-// top-to-bottom background fade, rebuilt only on a colour or size change
+let fade,bgTop,bgBottom,blend='lighter',hasImage=false,paused=false;
+function hexRgb(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
 function makeFade(){fade=g.createLinearGradient(0,0,0,H);fade.addColorStop(0,`rgba(${bgTop},.22)`);fade.addColorStop(1,`rgba(${bgBottom},.22)`)}
 addEventListener('resize',makeFade);
-function hexRgb(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
-function setColours(a,b,bg='#000000',bg2='#000000'){
- bgTop=hexRgb(bg);bgBottom=hexRgb(bg2);makeFade();
- const [r,gn,bl]=bgTop.map((v,i)=>(v+bgBottom[i])/2);
+function applyLook(l){const x=hexRgb(l.a),y=hexRgb(l.b);
+ for(let i=0;i<64;i++)shades[i]='rgba('+x.map((v,j)=>Math.round(v+(y[j]-v)*i/63)).join(',')+',.68)';
+ bgTop=hexRgb(l.bg);bgBottom=hexRgb(l.bg2);makeFade();
+ paused=!!l.paused;hasImage=!!l.image;
+ const root=document.documentElement.style;
+ root.background=hasImage?`linear-gradient(rgba(0,0,0,${l.dim/100}),rgba(0,0,0,${l.dim/100})),url("${l.image}") center/cover no-repeat`:'';
+ document.body.style.background=hasImage?'transparent':'';
  // adding light vanishes on a bright background, so paint normally there
- blend=.299*r+.587*gn+.114*bl>110?'source-over':'lighter';const x=hexRgb(a),y=hexRgb(b);
- for(let i=0;i<64;i++)shades[i]='rgba('+x.map((v,j)=>Math.round(v+(y[j]-v)*i/63)).join(',')+',.68)'}
-setColours('#9fd8ff','#ffffff');
-window.nyxDesktop?.onColours(c=>setColours(c.a,c.b,c.bg,c.bg2));
+ const [r,gn,bl]=bgTop.map((v,i)=>(v+bgBottom[i])/2);
+ blend=!hasImage&&.299*r+.587*gn+.114*bl>110?'source-over':'lighter'}
+applyLook({a:'#9fd8ff',b:'#ffffff',bg:'#000000',bg2:'#000000'});
+window.nyxDesktop?.onSettings(applyLook);
+addEventListener('message',e=>{if(e.source===parent&&parent!==window&&e.data?.nyxLook)applyLook(e.data.nyxLook)});
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // formations: generated once, kept briefly so "back" works
 const forms=NyxForms.create(P.map(p=>[p.u,p.v])),past=new Map();
@@ -74,10 +78,10 @@ function onShake(e){const a=e.accelerationIncludingGravity;if(!a||a.x===null)ret
 $('tilt').onclick=async()=>{const b=$('tilt');try{for(const E of [window.DeviceOrientationEvent,window.DeviceMotionEvent])if(E&&E.requestPermission&&await E.requestPermission()!=='granted'){b.textContent='tilt denied';return}}catch{b.textContent='tilt blocked here';return}home=null;addEventListener('deviceorientation',onTilt);addEventListener('devicemotion',onShake);setTimeout(()=>b.textContent=sensed?'tilt is on':'no sensor here',1200)};
 $('prev').onclick=()=>show(step-1);
 for(const el of document.querySelectorAll('.panel')){let o=null;el.onpointerdown=e=>{const r=el.getBoundingClientRect();o=[e.clientX-r.left,e.clientY-r.top];el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(!o)return;el.style.bottom='auto';el.style.left=Math.max(0,Math.min(innerWidth-40,e.clientX-o[0]))+'px';el.style.top=Math.max(0,Math.min(innerHeight-30,e.clientY-o[1]))+'px'};el.onpointerup=el.onpointercancel=()=>o=null}
-function tick(){evolve();T+=1/60;since+=1/60;frame++;g.globalCompositeOperation='source-over';g.fillStyle=fade;g.fillRect(0,0,W,H);g.globalCompositeOperation=blend;const sway=Math.sin(T*.7)*.25+leanX*.6,c=Math.cos(sway),s=Math.sin(sway),free=since<.8,grip=free?0:Math.min(.016,(since-.8)*.012),drag=free?.95:.87;const pc=Math.cos(leanY*.45),ps=Math.sin(leanY*.45);let last='';for(const p of P){let [x,y,z]=p.q;const X=x*c-z*s;z=x*s+z*c;[y,z]=[y*pc-z*ps,y*ps+z*pc];const k=2.8/(2.8+z);p.vx=(p.vx+(W/2+X*R*k-p.x)*grip)*drag;p.vy=(p.vy+(H*.45+y*R*k-p.y)*grip)*drag;if(finger){const hx=finger.x-p.x,hy=finger.y-p.y,d=Math.hypot(hx,hy)+1;if(d<230){const q=(1-d/230)*2.6;p.vx+=(hx*.8-hy*.7)/d*q;p.vy+=(hy*.8+hx*.7)/d*q;if(d<30){p.vx*=.86;p.vy*=.86}}}p.x+=p.vx;p.y+=p.vy;if(p.x<2||p.x>W-2){p.x=clamp(p.x,2,W-2);p.vx*=-.7}if(p.y<2||p.y>H-2){p.y=clamp(p.y,2,H-2);p.vy*=-.7}const shade=shades[p.u*64|0];if(shade!==last){g.fillStyle=shade;last=shade}g.fillRect(p.x,p.y,k*k*1.2,k*k*1.2)}if(frame%6===0)$('stats').textContent=`time    ${T.toFixed(1)}\nbreaks  ${step}\npoints  ${N}`;requestAnimationFrame(tick)}
+function tick(){if(paused){requestAnimationFrame(tick);return}evolve();T+=1/60;since+=1/60;frame++;g.globalCompositeOperation=hasImage?'destination-out':'source-over';g.fillStyle=hasImage?'rgba(0,0,0,.22)':fade;g.fillRect(0,0,W,H);g.globalCompositeOperation=blend;const sway=Math.sin(T*.7)*.25+leanX*.6,c=Math.cos(sway),s=Math.sin(sway),free=since<.8,grip=free?0:Math.min(.016,(since-.8)*.012),drag=free?.95:.87;const pc=Math.cos(leanY*.45),ps=Math.sin(leanY*.45);let last='';for(const p of P){let [x,y,z]=p.q;const X=x*c-z*s;z=x*s+z*c;[y,z]=[y*pc-z*ps,y*ps+z*pc];const k=2.8/(2.8+z);p.vx=(p.vx+(W/2+X*R*k-p.x)*grip)*drag;p.vy=(p.vy+(H*.45+y*R*k-p.y)*grip)*drag;if(finger){const hx=finger.x-p.x,hy=finger.y-p.y,d=Math.hypot(hx,hy)+1;if(d<230){const q=(1-d/230)*2.6;p.vx+=(hx*.8-hy*.7)/d*q;p.vy+=(hy*.8+hx*.7)/d*q;if(d<30){p.vx*=.86;p.vy*=.86}}}p.x+=p.vx;p.y+=p.vy;if(p.x<2||p.x>W-2){p.x=clamp(p.x,2,W-2);p.vx*=-.7}if(p.y<2||p.y>H-2){p.y=clamp(p.y,2,H-2);p.vy*=-.7}const shade=shades[p.u*64|0];if(shade!==last){g.fillStyle=shade;last=shade}g.fillRect(p.x,p.y,k*k*1.2,k*k*1.2)}if(frame%6===0)$('stats').textContent=`time    ${T.toFixed(1)}\nbreaks  ${step}\npoints  ${N}`;requestAnimationFrame(tick)}
 show(0);for(const p of P)p.q=p.b.slice();
 requestAnimationFrame(tick);
-setInterval(()=>{if(finger||document.hidden)return;finger={x:W/2+rnd(-R,R)*.5,y:H*.45+rnd(-R,R)*.5};shatter(rnd(-25,25),rnd(-25,25));finger=null},12000);
+setInterval(()=>{if(finger||document.hidden||paused)return;finger={x:W/2+rnd(-R,R)*.5,y:H*.45+rnd(-R,R)*.5};shatter(rnd(-25,25),rnd(-25,25));finger=null},12000);
 addEventListener('devicemotion',onShake);addEventListener('deviceorientation',onTilt);
 </script>
 </body>

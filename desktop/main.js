@@ -17,6 +17,7 @@ public class DesktopApi {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr SetParent(IntPtr c, IntPtr p);
+  [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int z, uint f);
 }
 "@
@@ -35,6 +36,7 @@ $script:worker = [IntPtr]::Zero
 if ($script:worker -eq [IntPtr]::Zero) { $script:worker = $prog }
 $child = [IntPtr]::new([Int64]::Parse('__HWND__', [Globalization.NumberStyles]::HexNumber))
 [void][DesktopApi]::SetParent($child,$script:worker)
+[void][DesktopApi]::SetWindowLongPtr($child,-16,[IntPtr]0x50000000)
 [void][DesktopApi]::SetWindowPos($child,[IntPtr]::Zero,0,0,0,0,0x0001 -bor 0x0002 -bor 0x0010)
 `.replace('__HWND__', hwnd);
   execFile('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-Command',ps], {windowsHide:true}, (err) => {

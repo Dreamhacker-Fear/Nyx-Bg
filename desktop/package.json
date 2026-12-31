@@ -17,7 +17,10 @@
     "asar": true,
     "files": [
       "main.js",
-      "index.html"
+      "preload.js",
+      "controls.html",
+      "index.html",
+      "forms.js"
     ],
     "win": {
       "target": [

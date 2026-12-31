@@ -2,6 +2,12 @@
 
 Generative particle live wallpaper built around the original HTML animation.
 
+## Procedural endless formations
+
+`forms.js` grows every new formation from the last one. A genome holds up to two shape generators (knot, supershape, orbits, vortex, fractal, wave, flow field), each with its own random seed, plus up to three warps (twist, stretch, bend, ripple, taper, mirror). A swipe or the 12 second timer mutates it. Recent shapes are fingerprinted, and candidates too close to them are rejected. Targets are computed once per formation and particles drift to them with the original physics.
+
+The copies of `forms.js` next to each `index.html` must stay identical.
+
 ## Downloads
 
 <p align="center">

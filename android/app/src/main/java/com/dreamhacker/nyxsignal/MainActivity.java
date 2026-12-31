@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
   super.onCreate(state);
   getWindow().setStatusBarColor(0xFF000000); getWindow().setNavigationBarColor(0xFF000000);
   LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xFF000000);
-  WebView preview=new WebView(this); preview.setBackgroundColor(0xFF000000); WebSettings s=preview.getSettings(); s.setJavaScriptEnabled(true); preview.loadUrl("file:///android_asset/index.html");
+  WebView preview=new WebView(this); preview.setBackgroundColor(0xFF000000); WebSettings s=preview.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); preview.loadUrl("file:///android_asset/index.html");
   root.addView(preview,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
   TextView title=new TextView(this); title.setText("NYX SIGNAL  ·  LIVE WALLPAPER"); title.setTextColor(0xFFE9EEF2); title.setGravity(Gravity.CENTER); title.setPadding(16,18,16,8); root.addView(title);
   Button apply=new Button(this); apply.setText("Set wallpaper");

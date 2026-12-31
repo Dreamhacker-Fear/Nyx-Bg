@@ -20,10 +20,12 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/NYX.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: nyx-signal-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: nyx-android-apk
+          path: android/app/build/outputs/apk/debug/NYX.apk
           if-no-files-found: error
   windows:
     runs-on: ubuntu-latest
@@ -69,7 +71,7 @@ jobs:
           tag_name: latest
           name: Latest NYX SIGNAL builds
           files: |
-            dist/app-debug.apk
+            dist/NYX.apk
             dist/NYX-SIGNAL-Windows.zip
             dist/NYX-SIGNAL-Portable.exe
           fail_on_unmatched_files: true

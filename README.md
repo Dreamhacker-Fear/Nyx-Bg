@@ -1,11 +1,11 @@
-# NYX SIGNAL
+# NYX
 
 Generative particle live wallpaper built around the original HTML animation.
 
 ## Downloads
 
 <p align="center">
-  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/app-debug.apk">
+  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX.apk">
     <img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   </a>
   &nbsp;
@@ -40,8 +40,8 @@ These buttons download the latest published build directly. The files become ava
 
 ## Android
 1. Download the APK above.
-2. Open the downloaded APK and install NYX SIGNAL.
-3. Open NYX SIGNAL and tap **Set wallpaper**.
+2. Open the downloaded APK and install NYX.
+3. Open NYX and tap **Set wallpaper**.
 4. Open the colour controls on the wallpaper to adjust Colour A and Colour B with the colour wheels and brightness sliders.
 
 The Android live wallpaper integration uses a WebView renderer. The colour controls are included in the Android build. Touch forwarding and swipe interaction can vary by launcher/device, so test these on your phone; the launcher may intercept wallpaper gestures. Tilt/shake sensor bridging is not included yet.

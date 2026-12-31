@@ -1,0 +1,36 @@
+{
+  "name": "nyx-signal-desktop",
+  "version": "1.0.0",
+  "description": "NYX SIGNAL standalone desktop wallpaper",
+  "main": "main.js",
+  "author": "Dreamhacker-Fear",
+  "scripts": {
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.dreamhacker.nyxsignal",
+    "productName": "NYX SIGNAL",
+    "asar": true,
+    "files": [
+      "main.js",
+      "index.html"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "NYX-SIGNAL-Portable.exe"
+    }
+  }
+}

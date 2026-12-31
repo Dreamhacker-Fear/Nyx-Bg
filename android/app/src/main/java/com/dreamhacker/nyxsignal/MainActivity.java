@@ -1,26 +1,61 @@
 package com.dreamhacker.nyxsignal;
+
 import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+
 public class MainActivity extends Activity {
- @Override public void onCreate(Bundle state) {
-  super.onCreate(state);
-  getWindow().setStatusBarColor(0xFF000000); getWindow().setNavigationBarColor(0xFF000000);
-  LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(0xFF000000);
-  WebView preview=new WebView(this); preview.setBackgroundColor(0xFF000000); WebSettings s=preview.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); preview.loadUrl("file:///android_asset/index.html");
-  root.addView(preview,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1));
-  TextView title=new TextView(this); title.setText("NYX SIGNAL  ·  LIVE WALLPAPER"); title.setTextColor(0xFFE9EEF2); title.setGravity(Gravity.CENTER); title.setPadding(16,18,16,8); root.addView(title);
-  Button apply=new Button(this); apply.setText("Set wallpaper");
-  apply.setOnClickListener(v->{Intent i=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER); i.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(this,NyxWallpaperService.class)); startActivity(i);});
-  root.addView(apply,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)); setContentView(root);
- }
+    private static final int PICK_IMAGE = 1;
+    private ValueCallback<Uri[]> pending;
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xFF1B1B1D);
+        getWindow().setNavigationBarColor(0xFF232326);
+        WebView web = new WebView(this);
+        web.setFitsSystemWindows(true);
+        web.setBackgroundColor(0xFF1B1B1D);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        web.addJavascriptInterface(new Bridge(), "NyxAndroid");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pending != null) pending.onReceiveValue(null);
+                pending = callback;
+                startActivityForResult(params.createIntent(), PICK_IMAGE);
+                return true;
+            }
+        });
+        web.loadUrl("file:///android_asset/app.html");
+        setContentView(web);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request == PICK_IMAGE && pending != null) {
+            pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            pending = null;
+        }
+    }
+
+    private class Bridge {
+        @JavascriptInterface
+        public void setWallpaper() {
+            Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
+            intent.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                    new ComponentName(MainActivity.this, NyxWallpaperService.class));
+            startActivity(intent);
+        }
+    }
 }

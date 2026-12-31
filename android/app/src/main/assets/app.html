@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYX Signal</title>
+<style>
+:root{color-scheme:dark;--panel:#232326;--line:#37373b;--text:#ececee;--soft:#9a9aa1}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:1fr 340px;background:#1b1b1d;color:var(--text);font:13px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;user-select:none}
+main{display:flex;flex-direction:column;min-width:0;padding:16px;gap:10px}
+iframe{flex:1;width:100%;border:1px solid var(--line);border-radius:6px;background:#000}
+main p{margin:0;color:var(--soft)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto}
+section{padding:14px 18px;border-bottom:1px solid var(--line)}
+h2{margin:0 0 10px;font-size:13px;font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.picker{text-align:center}
+.picker span{display:block;color:var(--soft);margin-bottom:6px}
+.wheel{position:relative;width:124px;height:124px;margin:0 auto 8px;cursor:crosshair;touch-action:none}
+.wheel canvas{width:124px;height:124px;border-radius:50%}
+.dot{position:absolute;width:10px;height:10px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008;pointer-events:none}
+input[type=range]{width:100%;accent-color:#8ab4d8;margin:0}
+.hex{width:80px;margin-top:6px;background:#1b1b1d;border:1px solid var(--line);border-radius:4px;color:var(--text);font:12px Consolas,monospace;text-align:center;padding:3px}
+button{background:#323236;color:var(--text);border:1px solid #47474c;border-radius:4px;padding:6px 12px;font:inherit}
+button:hover{background:#3b3b40}
+button:disabled{opacity:.4}
+:focus-visible{outline:2px solid #8ab4d8;outline-offset:1px}
+.row{display:flex;gap:8px;margin-bottom:10px}
+label.check{display:flex;gap:9px;align-items:center;padding:3px 0}
+.note{color:var(--soft);margin:8px 0 0}
+#apply{position:sticky;bottom:0;display:block;width:100%;padding:14px;border:0;border-radius:0;background:#8ab4d8;color:#101418;font-weight:600;font-size:15px}
+@media (max-width:700px){
+ body{display:flex;flex-direction:column;font-size:14px}
+ main{flex:0 0 38vh;padding:8px;gap:0}
+ main p{display:none}
+ aside{flex:1;min-height:0;border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<main>
+ <iframe id="preview" src="index.html" title="Preview"></iframe>
+ <p>Preview: drag fast through the shape to change it, hold to swirl.</p>
+</main>
+<aside>
+ <section><h2>Particles</h2><div class="pair" id="particles"></div></section>
+ <section><h2>Background colours</h2><div class="pair" id="background"></div><p class="note" id="covered" hidden>Your picture is covering these. Remove it to use the colours.</p></section>
+ <section><h2>Background picture</h2>
+  <div class="row"><button id="choose">Choose picture…</button><button id="remove">Remove</button></div>
+  <label>Darken picture <input type="range" id="dim" min="0" max="90"></label>
+ </section>
+ <button id="apply">Set wallpaper</button>
+ <input type="file" id="file" accept="image/*" hidden>
+</aside>
+<script>
+// stands in for the desktop bridge: settings live in localStorage
+(()=>{const base={a:'#9fd8ff',b:'#ffffff',bg:'#000000',bg2:'#000000',dim:30,image:''};
+ let s={...base},push=()=>{};
+ try{s={...base,...JSON.parse(localStorage.getItem('nyxLook'))}}catch{}
+ const state=()=>({...s,look:{...s,paused:false}});
+ function change(next){if(next.imageFile==='')s.image='';const {imageFile,...rest}=next;Object.assign(s,rest);
+  try{localStorage.setItem('nyxLook',JSON.stringify(s))}catch{alert('That picture is too large to save.')}
+  if('imageFile' in next||'image' in next)push(state())}
+ window.nyxDesktop={getState:async()=>state(),onState:f=>push=f,change,chooseImage:()=>document.getElementById('file').click()};
+ addEventListener('DOMContentLoaded',()=>{const file=document.getElementById('file');
+  // shrink the picture to screen size before saving it
+  file.onchange=()=>{const f=file.files[0];if(!f)return;const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);change({image:c.toDataURL('image/jpeg',.85)});file.value=''};img.src=URL.createObjectURL(f)};
+  document.getElementById('apply').onclick=()=>window.NyxAndroid?.setWallpaper()})})();
+</script>
+<script>
+const $=id=>document.getElementById(id),SIZE=124,R=SIZE/2,api=window.nyxDesktop;
+function rgb(h,s,v){const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return [f(5),f(3),f(1)].map(c=>Math.round(c*255))}
+const toHex=c=>'#'+c.map(n=>n.toString(16).padStart(2,'0')).join('');
+function toHsv(h){const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+ const hue=!d?0:v===r?((g-b)/d+6)%6:v===g?(b-r)/d+2:(r-g)/d+4;return [hue*60,v?d/v:0,v]}
+let current=null;
+function send(next){Object.assign(current,next);Object.assign(current.look,next);preview();api?.change(next)}
+function preview(){$('preview').contentWindow.postMessage({nyxLook:current.look},'*')}
+function picker(key,title,parent){
+ const box=document.createElement('div');box.className='picker';box.id=key;
+ box.innerHTML=`<span>${title}</span><div class="wheel"><canvas width="${SIZE}" height="${SIZE}" aria-label="${title} colour wheel"></canvas><div class="dot"></div></div><input type="range" min="0" max="100" aria-label="${title} brightness"><input class="hex" maxlength="7" spellcheck="false" aria-label="${title} hex code">`;
+ $(parent).append(box);
+ const wheel=box.querySelector('.wheel'),g=box.querySelector('canvas').getContext('2d'),dot=box.querySelector('.dot'),[slider,text]=box.querySelectorAll('input');
+ const img=g.createImageData(SIZE,SIZE);
+ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const dx=x+.5-R,dy=y+.5-R,d=Math.hypot(dx,dy);
+  img.data.set([...rgb((Math.atan2(dy,dx)*180/Math.PI+360)%360,Math.min(1,d/R),1),d<=R?255:0],(y*SIZE+x)*4)}
+ g.putImageData(img,0,0);
+ let h=0,s=0,v=0,value='';
+ function draw(){const a=h*Math.PI/180;dot.style.left=R+Math.cos(a)*s*R+'px';dot.style.top=R+Math.sin(a)*s*R+'px';slider.value=Math.round(v*100);if(document.activeElement!==text)text.value=value}
+ function set(c){if(c===value)return;value=c;[h,s,v]=toHsv(c);draw()}
+ function emit(){value=toHex(rgb(h,s,v));draw();send({[key]:value})}
+ function pick(e){const r=wheel.getBoundingClientRect(),dx=e.clientX-r.left-R,dy=e.clientY-r.top-R;
+  h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;s=Math.min(1,Math.hypot(dx,dy)/R);if(!v)v=key.startsWith('bg')?.3:1;emit()}
+ wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);pick(e)};
+ wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))pick(e)};
+ slider.oninput=()=>{v=slider.value/100;emit()};
+ text.onchange=()=>{const c=text.value.trim().replace(/^#?/,'#').toLowerCase();if(/^#[0-9a-f]{6}$/.test(c)){set(c);send({[key]:c})}text.value=value};
+ return set}
+const pickers={a:picker('a','Start','particles'),b:picker('b','End','particles'),bg:picker('bg','Top','background'),bg2:picker('bg2','Bottom','background')};
+function show(s){current=s;for(const k in pickers)pickers[k](s[k]);
+ $('dim').value=s.dim;$('remove').disabled=$('dim').disabled=!s.look.image;$('covered').hidden=!s.look.image;preview()}
+$('dim').oninput=e=>send({dim:Number(e.target.value)});
+$('choose').onclick=()=>api?.chooseImage();
+$('remove').onclick=()=>api?.change({imageFile:''});
+api?.onState(show);
+$('preview').onload=()=>current&&preview();
+(async()=>show(await api?.getState()??{a:'#9fd8ff',b:'#ffffff',bg:'#000000',bg2:'#000000',dim:30,wallpaper:true,batteryPause:true,look:{a:'#9fd8ff',b:'#ffffff',bg:'#000000',bg2:'#000000',dim:30,image:'',paused:false}}))();
+</script>
+</body>
+</html>

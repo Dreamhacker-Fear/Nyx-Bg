@@ -20,7 +20,7 @@ Generative particle live wallpaper built around the original HTML animation.
 
 These buttons download the latest published build directly. The files become available after the GitHub Actions build finishes successfully.
 
-> **Colour-wheel update:** The current desktop source has the basic two-colour picker. The newer version with dedicated colour-wheel controls and brightness sliders has been uploaded as a development ZIP, but it has **not yet been integrated into the app or included in the published EXE**. The download buttons below therefore do not contain that newer control window yet.
+> **Colour controls:** The Android app now includes two colour wheels (A and B) with separate brightness sliders. The latest Android build completed successfully and is available from the Android APK download above. The Windows desktop app still uses its basic two-colour picker; the newer wheel controls are not yet integrated into the Windows build.
 
 ### Which Windows download?
 - **Standalone EXE:** Download `NYX-SIGNAL-Portable.exe` and run it. No separate wallpaper engine, browser, or runtime installation is required. This is the easiest option for most Windows users.
@@ -29,7 +29,7 @@ These buttons download the latest published build directly. The files become ava
 [View build status](https://github.com/Dreamhacker-Fear/Nyx-Bg/actions/workflows/build.yml) · [View releases](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases)
 
 ## Windows — standalone EXE
-1. Download **NYX-SIGNAL-Portable.exe** from the button above. It is the currently published build; check the note above for the status of the newer colour-wheel controls.
+1. Download **NYX-SIGNAL-Portable.exe** from the button above. The Windows build currently has the basic two-colour picker, not the newer wheel controls.
 2. Run the EXE. Windows may show a security confirmation because the app is not code-signed.
 3. NYX SIGNAL opens as a desktop wallpaper. Close it from its app window/task controls if needed.
 
@@ -42,8 +42,9 @@ These buttons download the latest published build directly. The files become ava
 1. Download the APK above.
 2. Open the downloaded APK and install NYX SIGNAL.
 3. Open NYX SIGNAL and tap **Set wallpaper**.
+4. Open the colour controls on the wallpaper to adjust Colour A and Colour B with the colour wheels and brightness sliders.
 
-The Android live wallpaper integration is an initial experimental WebView renderer and needs testing on real devices/Android versions. Launcher wallpaper surfaces do not provide normal touch input, so swipe interactions are not available while applied. Tilt/shake sensor bridging is not included yet.
+The Android live wallpaper integration uses a WebView renderer. The colour controls are included in the Android build. Touch forwarding and swipe interaction can vary by launcher/device, so test these on your phone; the launcher may intercept wallpaper gestures. Tilt/shake sensor bridging is not included yet.
 
 ## Source layout
 - `index.html`: desktop web wallpaper

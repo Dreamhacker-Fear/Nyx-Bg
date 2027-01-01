@@ -11,6 +11,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
     private static final int PICK_IMAGE = 1;
@@ -22,7 +23,6 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF1B1B1D);
         getWindow().setNavigationBarColor(0xFF232326);
         WebView web = new WebView(this);
-        web.setFitsSystemWindows(true);
         web.setBackgroundColor(0xFF1B1B1D);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -38,7 +38,16 @@ public class MainActivity extends Activity {
             }
         });
         web.loadUrl("file:///android_asset/app.html");
-        setContentView(web);
+        // Android 15 draws apps under the system bars, so keep the page clear of them
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF1B1B1D);
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        setContentView(root);
     }
 
     @Override

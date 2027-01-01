@@ -10,7 +10,7 @@ const preload = path.join(__dirname, 'preload.js');
 const icon = path.join(__dirname, 'build', 'icon.png');
 const DEFAULTS = {
   a: '#9fd8ff', b: '#ffffff', bg: '#000000', bg2: '#000000',
-  imageFile: '', dim: 30, wallpaper: true, batteryPause: true, paused: false
+  imageFile: '', style: 'signal', dim: 30, wallpaper: true, batteryPause: true, paused: false
 };
 let settings = { ...DEFAULTS };
 let win, ui, tray, quitting = false;
@@ -96,6 +96,10 @@ function change(next) {
   for (const key of ['wallpaper', 'batteryPause', 'paused']) if (typeof next[key] === 'boolean') settings[key] = next[key];
   if (Number.isFinite(next.dim)) settings.dim = Math.max(0, Math.min(90, next.dim));
   if (next.imageFile === '') settings.imageFile = '';
+  if (['signal', 'depth'].includes(next.style) && next.style !== settings.style) {
+    settings.style = next.style;
+    if (win) loadWallpaperPage();
+  }
   if (typeof next.startup === 'boolean') app.setLoginItemSettings({ openAtLogin: next.startup, ...loginTarget() });
   if (settings.wallpaper && !win) showWallpaper();
   if (!settings.wallpaper && win) win.destroy();
@@ -120,6 +124,10 @@ async function chooseImage() {
   publish();
 }
 
+function loadWallpaperPage() {
+  win.loadFile(path.join(__dirname, settings.style === 'depth' ? 'depth.html' : 'index.html'), { hash: 'wallpaper' });
+}
+
 function showWallpaper() {
   const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
   win = new BrowserWindow({
@@ -129,7 +137,7 @@ function showWallpaper() {
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.setMenuBarVisibility(false);
-  win.loadFile(path.join(__dirname, 'index.html'));
+  loadWallpaperPage();
   win.once('ready-to-show', () => {
     win.showInactive();
     attachToDesktop(win.getNativeWindowHandle().readBigUInt64LE(0).toString(16));

@@ -1,0 +1,228 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>NYX DEPTH</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#020203;color:#dcdae4;font:11px system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#c,#hud{position:fixed;left:0;top:0;width:100%;height:calc(100% - 158px)}
+#c{touch-action:none}#hud{pointer-events:none}
+body.embed #hide{display:none}
+#top{position:fixed;top:14px;left:16px;letter-spacing:.5em;opacity:.75;pointer-events:none}
+#ui{position:fixed;left:0;right:0;bottom:0;max-height:62%;display:flex;flex-direction:column;background:#020203f2;padding:0 12px calc(8px + env(safe-area-inset-bottom))}
+#strip{display:flex;gap:10px;justify-content:center;padding:6px 0}
+#strip button,#strip label{width:40px;height:40px;padding:3px;display:grid;place-items:center;border:1px solid transparent;background:none;box-sizing:border-box}
+#strip canvas{width:100%;height:100%;border-radius:50%}
+#strip .on{border-color:#fff}
+button,label{background:none;border:1px solid #2a2a31;color:inherit;font:inherit;letter-spacing:.25em;text-transform:uppercase;padding:0;border-radius:0}
+.big{display:flex;gap:10px}.big button{flex:1;height:44px}.big button.on{border-color:#fff}
+#open{border:0;height:32px;opacity:.6}
+#drawer{display:none;overflow:auto;min-height:0;border-top:1px solid #222}
+#ui.open #drawer{display:block}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 0;letter-spacing:.25em}
+.row>span{width:64px;opacity:.4}
+.row input{flex:1;accent-color:#fff}
+.row button{border:0;border-bottom:1px solid transparent;opacity:.45;padding:4px 0}
+.row button.on{opacity:1;border-color:#fff}
+.row button.dot{width:22px;height:22px;border-radius:50%;border:2px solid #000;opacity:1}
+.row button.dot.on{border-color:#fff}
+body.wall #ui,body.wall #top{display:none}
+body.wall #c,body.wall #hud{height:100%}
+</style>
+<canvas id="c"></canvas><canvas id="hud"></canvas><div id="top">NYX DEPTH</div>
+<div id="ui">
+<div id="strip"></div>
+<div class="big"><button id="next">&#9654; next</button><button id="light">&#9679; light</button></div>
+<button id="open">settings &#8963;</button>
+<div id="drawer">
+<div class="row"><span>DRIFT</span><input id="sDrift" type="range" min="0" max="100" value="35"></div>
+<div class="row"><span>SPLASH</span><input id="sSplash" type="range" min="0" max="100" value="45"></div>
+<div class="row"><span>GATHER</span><input id="sGather" type="range" min="0" max="100" value="35"></div>
+<div class="row"><span>DEPTH</span><input id="sDepth" type="range" min="0" max="100" value="55"></div>
+<div class="row"><span>DRAW</span><button id="track" class="on">track</button><button id="links" class="on">links</button><button id="scan">scan</button><button id="trails">trails</button><button id="marks">marks</button><button id="line">line</button></div>
+<div class="row" id="travel"><span>TRAVEL</span><button class="on">swarm</button><button>melt</button><button>straight</button></div>
+<div class="row" id="colours"><span>COLOUR</span></div>
+<div class="row"><span>VIEW</span><button id="spin">spin</button><button id="hide">hide buttons</button></div>
+</div></div>
+<script>
+const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
+const fail=m=>{document.getElementById('top').textContent=m;throw new Error(m)};
+if(!gl||!gl.getExtension('EXT_color_buffer_float'))fail('THIS BROWSER CANNOT RUN IT');
+const small=Math.min(innerWidth,innerHeight)<700,TW=512,TH=small?256:512,N=TW*TH;
+function prog(vs,fs){const p=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;precision highp sampler2D;\n'+src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))fail(gl.getShaderInfoLog(o));gl.attachShader(p,o)}
+ gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))fail(gl.getProgramInfoLog(p));const u={};return{p,set(n,...v){if(!(n in u))u[n]=gl.getUniformLocation(p,n);gl['uniform'+v.length+(n[0]==='i'?'i':'f')](u[n],...v)}}}
+const FULL=`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}`;
+// ---------- the sand simulation runs on the graphics chip ----------
+const sim=prog(FULL,`
+uniform sampler2D iPos,iVel,iHome;
+uniform float deep;uniform float dt,t,since,hang,drift,lineX,tilt,power,boom,swirl,seed;uniform int iMode;uniform vec4 finger;uniform vec2 touch;
+layout(location=0)out vec4 oPos;layout(location=1)out vec4 oVel;
+float rnd(float n){return fract(sin(n)*43758.5453);}
+vec3 wind(vec3 p,float t){return vec3(sin(p.y*3.1+t)+cos(p.z*2.3-t*.7),sin(p.z*2.7+t*.8)+cos(p.x*3.3+t*.5),sin(p.x*2.9-t*.6)+cos(p.y*2.1+t));}
+void main(){ivec2 c=ivec2(gl_FragCoord.xy);vec4 P=texelFetch(iPos,c,0),V=texelFetch(iVel,c,0),H=texelFetch(iHome,c,0);
+ vec3 p=P.xyz,v=V.xyz;float away=P.w,id=float(c.x+c.y*512),lag=rnd(id*.0137),r2n=rnd(id*.0719+3.);
+ float age=since-(lag*.45+(H.x+1.)*.17)*hang,g=age<0.?0.:.006*min(1.,.15+age/hang);
+ if(since<2.5*hang+.6&&age<hang){
+  if(iMode==0)v+=wind(p*1.4,t)*vec3(.0009,.0009,.0007)*dt;
+  else if(iMode==1){v.y-=.0016*(1.+lag)*dt;v.x*=.96;if(p.y<-1.15){p.y=-1.15;v.y=0.;}}}
+ vec3 home=H.xyz;home.z*=deep;home.z+=sin(t*1.3+H.x*4.)*.018;
+ float over=H.x-(lineX+tilt*H.y);
+ if(drift>0.&&since>1.5&&over>0.){
+  if(away>0.){away+=dt/60.;g=0.;vec3 w=wind(p*1.6,t*.8);v+=vec3(.0017+w.x*.0008,.00025+w.y*.0006,w.z*.0004)*dt;
+   if(away>1.+lag*3.){away=0.;p=home;v=vec3(0);}}
+  else if(rnd(id*.0031+seed)<over*.045*drift*dt)away=.01;}
+ else away=0.;
+ v+=(home-p)*g*dt;
+ v+=wind(p*5.,t*2.+lag*6.)*.000025*dt;
+ float s2=touch.x;vec2 d=p.xy-finger.xy;float r2=dot(d,d);
+ if(s2>.002&&r2<.05){float s=(1.-r2/.05)*power*.11*(.4+lag);v+=vec3(finger.zw*.9+d*s2*2.,s2*(lag*3.-.6))*s;}
+ if(swirl>0.&&r2<.8){float s=(.8-r2)*.012*dt;v+=vec3(-d.y*1.8-d.x*.7,d.x*1.8-d.y*.7,(lag-.4)*.5)*s;}
+ if(boom>0.){float a=lag*6.283*7.,u=r2n*2.-1.,q=sqrt(1.-u*u);v+=vec3(cos(a)*q,sin(a)*q,u)*boom*(.3+rnd(id*.0511)*.7)/60.;}
+ float damp=pow(.89,dt);v*=damp;p+=v*dt;oPos=vec4(p,away);oVel=vec4(v,1);}`);
+const VIEW=`uniform vec2 rot,fit;vec4 view(vec3 q){float c=cos(rot.x),s=sin(rot.x);q.xz=mat2(c,s,-s,c)*q.xz;c=cos(rot.y);s=sin(rot.y);q.yz=mat2(c,s,-s,c)*q.yz;float d=3.2/(3.2-q.z);return vec4(q.xy*d*fit,0,1);}`;
+const grains=prog(VIEW+`
+uniform sampler2D iPos,iVel,iCol,iHome;uniform float size,scanZ,scanOn,a,lampOn;uniform vec3 lampPos,lampCol;uniform int iLines;out vec4 k;
+void main(){int id=iLines==1?gl_VertexID/2*23:gl_VertexID,j=iLines==1?id+(gl_VertexID&1):id;ivec2 c=ivec2(j%512,j/512);
+ vec3 p=texelFetch(iPos,c,0).xyz,col=texelFetch(iCol,c,0).rgb;float fast=length(texelFetch(iVel,c,0).xyz),alpha=a;
+ if(iLines==1){ivec2 b=ivec2(id%512,id/512);if(distance(texelFetch(iHome,c,0).xyz,texelFetch(iHome,b,0).xyz)>.07)alpha=0.;col=col*.6+.25;}
+ gl_Position=view(p);gl_PointSize=size*3.2/(3.2-p.z)*(.75+.5*fract(float(j)*.618));
+ float hit=scanOn*(1.-smoothstep(0.,.07,abs(p.z-scanZ)));
+ vec3 lit=col*(.78+.35*clamp(p.z+.5,0.,1.)+min(fast*9.,.7));if(lampOn>0.){vec3 d=p-lampPos;float f=exp(-dot(d,d)*2.2),l=dot(col,vec3(.33));lit=lit*.65+lampCol*(l+.15)*f*2.4;}k=vec4(lit+hit*vec3(.55,.45,.9),alpha);}`,
+ `in vec4 k;out vec4 o;void main(){o=k;}`);
+const flat=prog(FULL,`uniform vec4 c;out vec4 o;void main(){o=c;}`);
+const liner=prog(VIEW+`uniform vec3 e[2];uniform float size;void main(){gl_Position=view(e[gl_VertexID]);gl_PointSize=size;}`,`uniform float a;out vec4 o;void main(){o=vec4(.8,.75,1,a);}`);
+
+function tex(internal,type,data){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,internal,TW,TH,0,gl.RGBA,type,data);
+ for(const n of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,n,gl.NEAREST);return t}
+const start=new Float32Array(N*4);for(let i=0;i<N;i++){start[i*4]=Math.random()*4-2;start[i*4+1]=Math.random()*4-2;start[i*4+2]=Math.random()*2-1}
+let buf=[0,1].map(n=>{const pos=tex(gl.RGBA32F,gl.FLOAT,n?null:start),vel=tex(gl.RGBA32F,gl.FLOAT,null),fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,pos,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,vel,0);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)fail('THIS PHONE CANNOT RUN IT');return{pos,vel,fb}});
+const homeT=tex(gl.RGBA32F,gl.FLOAT,null),colT=tex(gl.RGBA8,gl.UNSIGNED_BYTE,null);
+const bind=list=>list.forEach(([u,pr,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);pr.set(u,i)});
+
+// ---------- pictures ----------
+function sample(n){const c=document.createElement('canvas');c.width=c.height=600;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,600,600);
+ const ball=(x,y,r,a,b)=>{const q=g.createRadialGradient(x-r*.35,y-r*.4,r*.05,x,y,r);q.addColorStop(0,a);q.addColorStop(1,b);g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+ if(n===0){const ring=(from,to)=>{for(let i=0;i<5;i++){g.strokeStyle=['#c9a2ff','#8f7bd6','#e8d6ff','#6d5bb0','#b79cf0'][i];g.lineWidth=7;g.beginPath();g.ellipse(300,305,215+i*13,62+i*5,-.28,from,to);g.stroke()}};
+  ring(Math.PI,6.283);ball(300,300,150,'#ffd9b0','#3a1d52');ring(0,Math.PI)}
+ if(n===1){for(let i=0;i<9;i++){g.save();g.translate(300,300);g.rotate(i*.698);const q=g.createLinearGradient(0,0,0,-260);q.addColorStop(0,'#ff4f8b');q.addColorStop(1,'#3b2a9e');g.fillStyle=q;g.beginPath();g.ellipse(0,-140,62,128,0,0,7);g.fill();g.restore()}
+  ball(300,300,85,'#fff4b0','#c2541b')}
+ if(n===2){ball(395,180,85,'#ffffff','#44506e');for(let l=0;l<4;l++){g.fillStyle=['#233a66','#2b5a78','#2f8488','#63c7ae'][l];g.beginPath();g.moveTo(40,560);for(let x=40;x<=560;x+=20)g.lineTo(x,300+l*62+Math.sin(x*.017+l*2.1)*48+Math.sin(x*.051+l)*14);g.lineTo(560,560);g.fill()}}
+ if(n===3){for(let r=0;r<9;r++){const k=r?r*7:1;for(let i=0;i<k;i++){const a=i/k*6.283+r*.4,R=r*30;ball(300+Math.cos(a)*R,300+Math.sin(a)*R,17-r*.6,'#f2fbff','#0f2a36')}}}
+ return c}
+let pictures=[sample(3),sample(0),sample(1),sample(2)],own=false,now=0;
+// bright places get more grains and stand further forward (an estimate, no AI depth model)
+const S=420,home=new Float32Array(N*4),colour=new Uint8Array(N*4);
+function load(img){const w=img.width,h=img.height,side=Math.max(w,h),c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d',{willReadFrequently:true});
+ const put=()=>g.drawImage(img,(side-w)/2*S/side,(side-h)/2*S/side,w*S/side,h*S/side);
+ g.filter='blur(7px)';put();const soft=g.getImageData(0,0,S,S).data;g.filter='none';g.clearRect(0,0,S,S);put();const d=g.getImageData(0,0,S,S).data;
+ const sum=new Float64Array(S*S);let total=0;for(let i=0;i<S*S;i++){const l=(.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2])/255;total+=d[i*4+3]<20||l<.05?0:.2+l;sum[i]=total}
+ if(!total)return;
+ for(let n=0,i=0;n<N;n++){const want=(n+Math.random())/N*total;while(sum[i]<want)i++;
+  const x=i%S+Math.random(),y=(i/S|0)+Math.random(),z=(.3*soft[i*4]+.59*soft[i*4+1]+.11*soft[i*4+2])/255,l=(.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2])/255,X=x/S*2-1,Y=1-y/S*2;
+  home[n*4]=X;home[n*4+1]=Y;home[n*4+2]=z*.6+l*.2+Math.max(0,.6-Math.hypot(X,Y)*.6)*.25-.4+(Math.random()-.5)*.02;
+  colour[n*4]=d[i*4];colour[n*4+1]=d[i*4+1];colour[n*4+2]=d[i*4+2];colour[n*4+3]=255}
+ gl.bindTexture(gl.TEXTURE_2D,homeT);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,TH,gl.RGBA,gl.FLOAT,home);
+ gl.bindTexture(gl.TEXTURE_2D,colT);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TW,TH,gl.RGBA,gl.UNSIGNED_BYTE,colour)}
+const SPL=[['soft',.9],['mid',2.2],['wild',4.5]];let spl=1,since=9,lines=false,scan=false,melt=false,drift=true,trails=false,spin=false,hang=1,travel=0,lineX=.45,tilt=.25;
+const HANG=[['quick',.35],['mid',1],['slow',2.6]],TRAVEL=['swarm','melt','straight'];
+
+let boom=0;const burst=p=>boom=Math.max(boom,p);
+function next(to){to=typeof to==='number'?to:(now+1)%pictures.length;now=to;strip();burst((.4+splash*4.5)*(TRAVEL[travel]==='straight'?.5:1));load(pictures[now]);since=0}
+function strip(){const el=$('strip');el.textContent='';pictures.forEach((p,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');c.width=c.height=80;const m=Math.min(p.width,p.height);c.getContext('2d').drawImage(p,(p.width-m)/2,(p.height-m)/2,m,m,0,0,80,80);b.append(c);b.className=i===now?'on':'';b.onclick=()=>next(i);el.append(b)});const add=document.createElement('label');add.textContent='+';add.style.border='1px solid #333';add.append($file);el.append(add)}
+
+// ---------- finger: drag = look around, hold = swirl, release = explode, tap = next ----------
+let f=null,rx=0,ry=0;
+const fit=()=>{const W=cv.clientWidth,H=cv.clientHeight,m=Math.min(W,H*.92)*.94;return[m/W,m/H]};
+const world=e=>{const[a,b]=fit();return[(e.clientX/cv.clientWidth*2-1)/a,(1-e.clientY/cv.clientHeight*2)/b]};
+const fingers=new Map();let two=null,lineDrag=null;
+const lineAt=y=>lineX+tilt*y;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});const[x,y]=world(e);
+ if(fingers.size===2){f=null;lineDrag=null;two=mid();return}
+ if(line&&Math.abs(Math.abs(y)-1.12)<.16&&Math.abs(x-lineAt(Math.sign(y)*1.12))<.2){lineDrag=Math.sign(y);return}
+ f={x,y,dx:0,dy:0,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,swirl:false}};
+const mid=()=>{const[a,b]=[...fingers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+const turn=(dx,dy)=>{rx+=dx*.006;ry=Math.max(-.9,Math.min(.9,ry+dy*.006))};
+cv.onpointermove=e=>{const p=fingers.get(e.pointerId);if(e.pointerType==='mouse'&&!p){const[x,y]=world(e);if(mouse)stroke={x,y,dx:x-mouse.x,dy:y-mouse.y};mouse={x,y};return}
+ if(!p)return;const ox=p.x,oy=p.y;p.x=e.clientX;p.y=e.clientY;const[x,y]=world(e);
+ if(two){if(fingers.size===2){const m=mid();turn(m.x-two.x,m.y-two.y);two=m}return}
+ if(lineDrag){const top=lineDrag>0?x:lineAt(1.12),bot=lineDrag<0?x:lineAt(-1.12);lineX=(top+bot)/2;tilt=(top-bot)/2.24;return}
+ if(e.buttons===2){turn(p.x-ox,p.y-oy);return}
+ if(!f)return;if(Math.hypot(p.x-f.sx,p.y-f.sy)>10)f.moved=true;f.dx+=x-f.x;f.dy+=y-f.y;f.x=x;f.y=y};
+cv.onpointerup=cv.onpointercancel=e=>{fingers.delete(e.pointerId);lineDrag=null;if(!fingers.size)two=null;if(!f)return;if(f.swirl&&!f.moved)burst(3.5);else if(!f.moved&&e.type==='pointerup'&&e.button!==2)next();f=null};
+cv.oncontextmenu=e=>e.preventDefault();
+let mouse=null,stroke=null;
+addEventListener('keydown',e=>{if(e.code==='Space')next()});
+
+const $=id=>document.getElementById(id);
+const $file=Object.assign(document.createElement('input'),{type:'file',accept:'image/*',multiple:true,hidden:true,id:'file'});
+$('next').onclick=()=>next();
+let track=true,links=true,marks=false,line=false,lamp=false,lampCol=[1,.9,.72],driftAmt=.35,splash=.45,gather=.35,depth=.55;
+const flag={track:v=>track=v,links:v=>links=v,scan:v=>scan=v,trails:v=>trails=v,marks:v=>marks=v,line:v=>line=v,spin:v=>spin=v,light:v=>lamp=v};
+for(const n in flag)$(n).onclick=e=>{const v=!$(n).classList.contains('on');$(n).classList.toggle('on',v);flag[n](v)};
+$('sDrift').oninput=e=>driftAmt=e.target.value/100;$('sSplash').oninput=e=>splash=e.target.value/100;$('sGather').oninput=e=>gather=e.target.value/100;$('sDepth').oninput=e=>depth=e.target.value/100;
+[...$('travel').querySelectorAll('button')].forEach((b,i,all)=>b.onclick=()=>{travel=i;all.forEach(o=>o.classList.toggle('on',o===b))});
+for(const c of['#ffe6b8','#d9e4ff','#ffaa3b','#ff4e3a','#4fe0c0','#8b7cff']){const b=document.createElement('button');b.className='dot'+(c==='#ffe6b8'?' on':'');b.style.background=c;
+ b.onclick=()=>{lampCol=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);for(const o of $('colours').querySelectorAll('button'))o.classList.toggle('on',o===b);lamp=true;$('light').classList.add('on')};$('colours').append(b)}
+$('open').onclick=()=>{const o=$('ui').classList.toggle('open');$('open').innerHTML='settings '+(o?'&#8964;':'&#8963;')};
+$('hide').onclick=()=>{document.body.classList.add('wall');resize()};
+addEventListener('dblclick',()=>{if(!WALL&&document.body.classList.contains('wall')){document.body.classList.remove('wall');resize()}});
+const WALL=location.hash==='#wallpaper';if(WALL)document.body.classList.add('wall');if(parent!==window)document.body.classList.add('embed');
+$file.onchange=async e=>{const got=[];for(const file of[...e.target.files].slice(0,4)){try{got.push(await createImageBitmap(file,{imageOrientation:'from-image'}))}catch(err){}}
+ if(!got.length)return;pictures=own?[...pictures,...got].slice(-4):got;own=true;e.target.value='';next(Math.max(0,pictures.length-got.length))};
+
+// ---------- trackers: a few real grains, followed and labelled ----------
+const hud=$('hud'),h=hud.getContext('2d'),T=7,ids=Array.from({length:T},()=>Math.random()*N|0),seen=new Float32Array(T*4),pbo=gl.createBuffer();let fence=null;
+gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,T*16,gl.STREAM_READ);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+function readTrackers(){if(fence){if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(fence);fence=null;gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,seen)}
+ gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bindFramebuffer(gl.FRAMEBUFFER,buf[0].fb);gl.readBuffer(gl.COLOR_ATTACHMENT0);ids.forEach((id,i)=>gl.readPixels(id%TW,id/TW|0,1,1,gl.RGBA,gl.FLOAT,i*16));
+ fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.flush()}
+function screen(x,y,z){const[a,b]=fit();let c=Math.cos(rx),s=Math.sin(rx);[x,z]=[c*x-s*z,s*x+c*z];c=Math.cos(ry);s=Math.sin(ry);[y,z]=[c*y-s*z,s*y+c*z];const d=3.2/(3.2-z);
+ return[(x*d*a*.92+1)/2*cv.clientWidth,(1-y*d*b*.92)/2*cv.clientHeight]}
+function overlay(){const w=cv.clientWidth,H=cv.clientHeight;h.clearRect(0,0,w,H);if(document.body.classList.contains('wall'))return;h.lineWidth=1;h.font='9px system-ui';
+ if(marks){h.strokeStyle='#ffffff30';for(const[x,y,i,j]of[[14,40,1,1],[w-14,40,-1,1],[14,H-10,1,-1],[w-14,H-10,-1,-1]]){h.beginPath();h.moveTo(x+12*i,y);h.lineTo(x,y);h.lineTo(x,y+12*j);h.stroke()}
+  for(let x=30;x<w-20;x+=8){h.beginPath();h.moveTo(x,H-10);h.lineTo(x,H-(x%40===30?16:13));h.stroke()}h.fillStyle='#ffffff60';h.fillText(`0${now+1} / 0${pictures.length}   DRIFT ${Math.round(driftAmt*100)}`,20,56)}
+ if(!track||since<1)return;const pts=ids.map((_,i)=>screen(seen[i*4],seen[i*4+1],seen[i*4+2]));
+ if(links){h.strokeStyle='#ffffff45';h.beginPath();pts.forEach((p,i)=>pts.forEach((q,j)=>{if(j>i&&Math.hypot(p[0]-q[0],p[1]-q[1])<w*.24){h.moveTo(...p);h.lineTo(...q)}}));h.stroke()}
+ pts.forEach(([x,y],i)=>{h.strokeStyle='#ffffffb0';h.beginPath();for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){h.moveTo(x+sx*10,y+sy*6);h.lineTo(x+sx*10,y+sy*10);h.lineTo(x+sx*6,y+sy*10)}h.moveTo(x-3,y);h.lineTo(x+3,y);h.moveTo(x,y-3);h.lineTo(x,y+3);h.stroke();
+  const z=seen[i*4+2];h.fillStyle='#ffffffc0';h.fillText(`0${i+1} ${z<0?'':'+'}${z.toFixed(2)}`,x+14,y-6)})}
+strip();
+function resize(){const d=Math.min(devicePixelRatio,2);cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d;hud.width=cv.width;hud.height=cv.height;h.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+let last=performance.now(),t=0,idle=0;
+function frame(ms){if(paused){last=ms;requestAnimationFrame(frame);return}const dt=Math.min(2.5,(ms-last)/16.667)||1;last=ms;t+=dt/60;since+=dt/60;
+ idle=fingers.size?0:idle+dt/60;if(idle>16){next();idle=0}
+ if(f&&!f.moved&&ms-f.t>350)f.swirl=true;
+ const hit=f&&f.moved?f:stroke,swirling=f&&f.swirl&&!f.moved,at=hit||f;
+ gl.disable(gl.BLEND);gl.useProgram(sim.p);gl.bindFramebuffer(gl.FRAMEBUFFER,buf[1].fb);gl.viewport(0,0,TW,TH);
+ bind([['iPos',sim,buf[0].pos],['iVel',sim,buf[0].vel],['iHome',sim,homeT]]);
+ for(const[n,v]of Object.entries({dt,t,since,hang:.25+gather*2.8,drift:driftAmt*2.6,lineX,tilt,power:.4+splash*4.5,boom,swirl:swirling?1:0,seed:Math.random()}))sim.set(n,v);
+ sim.set('iMode',travel);sim.set('deep',.3+depth*1.3);sim.set('finger',at?at.x:9,at?at.y:9,hit?hit.dx:0,hit?hit.dy:0);sim.set('touch',hit?Math.min(.25,Math.hypot(hit.dx,hit.dy)):0,0);
+ gl.drawArrays(gl.TRIANGLES,0,3);buf.reverse();boom=0;if(f)f.dx=f.dy=0;stroke=null;
+ if(spin)rx+=.005*dt;else if(!fingers.size){rx=Math.atan2(Math.sin(rx),Math.cos(rx));rx+=(Math.sin(t*.25)*.22-rx)*.012*dt;ry+=(Math.sin(t*.19)*.08-ry)*.012*dt}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ if(trails){gl.useProgram(flat.p);flat.set('c',.02,.02,.024,.2);gl.drawArrays(gl.TRIANGLES,0,3)}else{gl.clearColor(.02,.02,.024,1);gl.clear(gl.COLOR_BUFFER_BIT)}
+ const[a,b]=fit();gl.useProgram(grains.p);bind([['iPos',grains,buf[0].pos],['iVel',grains,buf[0].vel],['iCol',grains,colT],['iHome',grains,homeT]]);
+ grains.set('rot',rx,ry);grains.set('fit',a*.92,b*.92);grains.set('size',Math.max(1.3,a*cv.width/Math.sqrt(N)*1.05));
+ grains.set('scanOn',scan?1:0);grains.set('scanZ',Math.sin(t*1.1)*.45);grains.set('a',.92);grains.set('lampOn',lamp?1:0);{const at2=f||mouse||{x:Math.sin(t*.7)*.8,y:Math.cos(t*.53)*.6};grains.set('lampPos',at2.x,at2.y,.45);grains.set('lampCol',...lampCol)}grains.set('iLines',0);gl.drawArrays(gl.POINTS,0,N);
+  if(track)readTrackers();overlay();
+ if(line&&!document.body.classList.contains('wall')){gl.useProgram(liner.p);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);liner.set('rot',rx,ry);liner.set('fit',a*.92,b*.92);liner.set('size',11*cv.width/innerWidth);liner.set('a',trails?.1:.45);
+  gl.uniform3fv(gl.getUniformLocation(liner.p,'e[0]'),[lineAt(1.12),1.12,0,lineAt(-1.12),-1.12,0]);gl.drawArrays(gl.LINES,0,2);gl.drawArrays(gl.POINTS,0,2)}
+ requestAnimationFrame(frame)}
+// ---------- remember the look; the wallpaper reads the same storage ----------
+let paused=false,seenCfg='',seenPics='';
+window.nyxDesktop?.onSettings?.(l=>paused=!!l.paused);
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch{}},read=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
+const FLAGS=['track','links','scan','trails','marks','line','spin','light'];
+function saveCfg(){seenCfg=JSON.stringify({drift:driftAmt,splash,gather,depth,travel,lampCol,flags:FLAGS.filter(n=>$(n).classList.contains('on'))});store('nyxDepth',seenCfg)}
+function savePics(){if(!own)return;seenPics=JSON.stringify(pictures.map(p=>{const k=Math.min(1,420/Math.max(p.width,p.height)),c=document.createElement('canvas');c.width=Math.max(1,p.width*k);c.height=Math.max(1,p.height*k);c.getContext('2d').drawImage(p,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}));store('nyxDepthPics',seenPics)}
+function useCfg(c){driftAmt=c.drift;splash=c.splash;gather=c.gather;depth=c.depth;travel=c.travel;lampCol=c.lampCol;
+ for(const[id,v]of[['sDrift',c.drift],['sSplash',c.splash],['sGather',c.gather],['sDepth',c.depth]])$(id).value=v*100;
+ for(const n of FLAGS){const v=c.flags.includes(n);$(n).classList.toggle('on',v);flag[n](v)}
+ $('travel').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===travel))}
+async function restore(){const cfg=read('nyxDepth');if(cfg&&cfg!==seenCfg){seenCfg=cfg;try{useCfg(JSON.parse(cfg))}catch{}}
+ const raw=read('nyxDepthPics');if(raw&&raw!==seenPics){seenPics=raw;try{const got=await Promise.all(JSON.parse(raw).map(async u=>createImageBitmap(await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u}))));if(got.length){pictures=got;own=true;next(0)}}catch{}}}
+for(const e of['click','input'])$('ui').addEventListener(e,()=>setTimeout(saveCfg));
+const picked=$file.onchange;$file.onchange=async e=>{await picked(e);savePics()};
+load(pictures[0]);since=1;strip();restore();requestAnimationFrame(frame);
+if(WALL&&parent===window)setInterval(()=>{restore();
+ // Android: the app screen can switch the wallpaper back to Signal
+ let style;try{style=JSON.parse(read('nyxLook')).style}catch{}
+ if(style==='signal')location.replace('index.html#wallpaper')},1500);
+</script>

@@ -8,6 +8,9 @@ Generative particle live wallpaper built around the original HTML animation.
 
 The copies of `forms.js` next to each `index.html` must stay identical.
 
+## Backgrounds
+The app has two: **Signal** (the particle forms) and **Depth** (your own pictures as a 3D cloud of grains that scatters and gathers). Pick one under "Background". Depth needs WebGL2.
+
 ## Windows app
 [Download the installer](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Setup.exe): live preview, colour wheels for particles and background, your own background picture, start with Windows, pause on battery, tray icon.
 

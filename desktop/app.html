@@ -28,6 +28,8 @@ button:disabled{opacity:.4}
 .row{display:flex;gap:8px;margin-bottom:10px}
 label.check{display:flex;gap:9px;align-items:center;padding:3px 0}
 .note{color:var(--soft);margin:8px 0 0}
+#style{margin:0}#style button{flex:1}#style button.on{border-color:#8ab4d8;background:#3b4652}
+body.depth aside section:not(.keep),body.depth main p{display:none}
 </style>
 </head>
 <body>
@@ -36,13 +38,14 @@ label.check{display:flex;gap:9px;align-items:center;padding:3px 0}
  <p>Preview: drag fast through the shape to change it, hold to swirl.</p>
 </main>
 <aside>
+ <section class="keep"><h2>Background</h2><div class="row" id="style"><button data-style="signal">Signal</button><button data-style="depth">Depth</button></div></section>
  <section><h2>Particles</h2><div class="pair" id="particles"></div></section>
  <section><h2>Background colours</h2><div class="pair" id="background"></div><p class="note" id="covered" hidden>Your picture is covering these. Remove it to use the colours.</p></section>
  <section><h2>Background picture</h2>
   <div class="row"><button id="choose">Choose picture…</button><button id="remove">Remove</button></div>
   <label>Darken picture <input type="range" id="dim" min="0" max="90"></label>
  </section>
- <section><h2>Settings</h2>
+ <section class="keep"><h2>Settings</h2>
   <label class="check"><input type="checkbox" id="wallpaper">Show on desktop</label>
   <label class="check"><input type="checkbox" id="startup">Start with Windows</label>
   <label class="check"><input type="checkbox" id="batteryPause">Pause on battery</label>
@@ -79,7 +82,10 @@ function picker(key,title,parent){
  text.onchange=()=>{const c=text.value.trim().replace(/^#?/,'#').toLowerCase();if(/^#[0-9a-f]{6}$/.test(c)){set(c);send({[key]:c})}text.value=value};
  return set}
 const pickers={a:picker('a','Start','particles'),b:picker('b','End','particles'),bg:picker('bg','Top','background'),bg2:picker('bg2','Bottom','background')};
-function show(s){current=s;for(const k in pickers)pickers[k](s[k]);
+function useStyle(style){const depth=style==='depth',page=depth?'depth.html':'index.html';document.body.classList.toggle('depth',depth);
+ for(const b of $('style').children)b.classList.toggle('on',b.dataset.style===(depth?'depth':'signal'));if($('preview').getAttribute('src')!==page)$('preview').src=page}
+for(const b of $('style').children)b.onclick=()=>{send({style:b.dataset.style});useStyle(b.dataset.style)};
+function show(s){current=s;useStyle(s.style);for(const k in pickers)pickers[k](s[k]);
  for(const k of ['wallpaper','startup','batteryPause','paused'])$(k).checked=!!s[k];
  $('dim').value=s.dim;$('remove').disabled=$('dim').disabled=!s.look.image;$('covered').hidden=!s.look.image;preview()}
 for(const k of ['wallpaper','startup','batteryPause','paused'])$(k).onchange=e=>send({[k]:e.target.checked});

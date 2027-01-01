@@ -29,10 +29,13 @@ button:disabled{opacity:.4}
 .row{display:flex;gap:8px;margin-bottom:10px}
 label.check{display:flex;gap:9px;align-items:center;padding:3px 0}
 .note{color:var(--soft);margin:8px 0 0}
+#style{margin:0}#style button{flex:1}#style button.on{border-color:#8ab4d8;background:#3b4652}
+body.depth aside section:not(.keep),body.depth main p{display:none}
 #apply{position:sticky;bottom:0;display:block;width:100%;padding:14px;border:0;border-radius:0;background:#8ab4d8;color:#101418;font-weight:600;font-size:15px}
 @media (max-width:700px){
  body{display:flex;flex-direction:column;font-size:14px}
  main{flex:0 0 38vh;padding:8px;gap:0}
+ body.depth main{flex:1;min-height:0}body.depth aside{flex:0 0 auto}
  main p{display:none}
  aside{flex:1;min-height:0;border-left:0;border-top:1px solid var(--line)}
 }
@@ -44,6 +47,7 @@ label.check{display:flex;gap:9px;align-items:center;padding:3px 0}
  <p>Preview: drag fast through the shape to change it, hold to swirl.</p>
 </main>
 <aside>
+ <section class="keep"><h2>Background</h2><div class="row" id="style"><button data-style="signal">Signal</button><button data-style="depth">Depth</button></div></section>
  <section><h2>Particles</h2><div class="pair" id="particles"></div></section>
  <section><h2>Background colours</h2><div class="pair" id="background"></div><p class="note" id="covered" hidden>Your picture is covering these. Remove it to use the colours.</p></section>
  <section><h2>Background picture</h2>
@@ -98,7 +102,10 @@ function picker(key,title,parent){
  text.onchange=()=>{const c=text.value.trim().replace(/^#?/,'#').toLowerCase();if(/^#[0-9a-f]{6}$/.test(c)){set(c);send({[key]:c})}text.value=value};
  return set}
 const pickers={a:picker('a','Start','particles'),b:picker('b','End','particles'),bg:picker('bg','Top','background'),bg2:picker('bg2','Bottom','background')};
-function show(s){current=s;for(const k in pickers)pickers[k](s[k]);
+function useStyle(style){const depth=style==='depth',page=depth?'depth.html':'index.html';document.body.classList.toggle('depth',depth);
+ for(const b of $('style').children)b.classList.toggle('on',b.dataset.style===(depth?'depth':'signal'));if($('preview').getAttribute('src')!==page)$('preview').src=page}
+for(const b of $('style').children)b.onclick=()=>{send({style:b.dataset.style});useStyle(b.dataset.style)};
+function show(s){current=s;useStyle(s.style);for(const k in pickers)pickers[k](s[k]);
  $('dim').value=s.dim;$('remove').disabled=$('dim').disabled=!s.look.image;$('covered').hidden=!s.look.image;preview()}
 $('dim').oninput=e=>send({dim:Number(e.target.value)});
 $('choose').onclick=()=>api?.chooseImage();

@@ -10,6 +10,7 @@ import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 // The WebView lives on a private virtual display whose output is the wallpaper
 // surface, so it renders hardware accelerated at the screen's own frame rate.
@@ -45,6 +46,8 @@ public class NyxWallpaperService extends WallpaperService {
             web.setBackgroundColor(0xFF000000);
             web.getSettings().setJavaScriptEnabled(true);
             web.getSettings().setDomStorageEnabled(true);
+            // without a client the WebView hands "go to depth.html" to Android and stays on Signal
+            web.setWebViewClient(new WebViewClient());
             web.loadUrl("file:///android_asset/index.html#wallpaper");
             presentation.setContentView(web);
             presentation.show();

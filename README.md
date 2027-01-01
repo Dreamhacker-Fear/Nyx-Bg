@@ -11,24 +11,29 @@ The copies of `forms.js` next to each `index.html` must stay identical.
 ## Backgrounds
 The app has three: **Signal** (the particle forms), **Depth** (your own pictures as a 3D cloud of grains that scatters and gathers) and **Doors** (an endless walk through six ASCII worlds, in colour or black and white). Pick one in the app. Depth and Doors need WebGL2.
 
-## Windows app
-[Download the installer](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Setup.exe): live preview, colour wheels for particles and background, your own background picture, start with Windows, pause on battery, tray icon.
+## Latest downloads
 
-## Downloads
+All links below point to the newest published release (they update automatically when a new build is published).
 
 <p align="center">
-  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX.apk">
-    <img alt="Download Android APK" src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-  </a>
-  &nbsp;
-  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Windows.zip">
-    <img alt="Download Windows ZIP" src="https://img.shields.io/badge/Download-Windows%20ZIP-0078D4?style=for-the-badge&logo=windows&logoColor=white">
+  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Setup.exe">
+    <img alt="Download Windows installer" src="https://img.shields.io/badge/Download-Windows%20Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   </a>
   &nbsp;
   <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Portable.exe">
-    <img alt="Download standalone Windows EXE" src="https://img.shields.io/badge/Download-Standalone%20Windows%20EXE-0078D4?style=for-the-badge&logo=windows&logoColor=white">
+    <img alt="Download portable Windows EXE" src="https://img.shields.io/badge/Download-Portable%20Windows%20EXE-0078D4?style=for-the-badge&logo=windows&logoColor=white">
+  </a>
+  &nbsp;
+  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX.apk">
+    <img alt="Download latest Android APK" src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+  </a>
+  &nbsp;
+  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Windows.zip">
+    <img alt="Download Windows ZIP for Lively" src="https://img.shields.io/badge/Download-Lively%20Windows%20ZIP-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   </a>
 </p>
+
+The Windows installer and portable EXE include the latest desktop wallpaper-layer safety fix. The Android button downloads the latest published APK.
 
 These buttons download the latest published build directly. The files become available after the GitHub Actions build finishes successfully.
 

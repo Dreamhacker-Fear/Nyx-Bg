@@ -96,7 +96,7 @@ function change(next) {
   for (const key of ['wallpaper', 'batteryPause', 'paused']) if (typeof next[key] === 'boolean') settings[key] = next[key];
   if (Number.isFinite(next.dim)) settings.dim = Math.max(0, Math.min(90, next.dim));
   if (next.imageFile === '') settings.imageFile = '';
-  if (['signal', 'depth'].includes(next.style) && next.style !== settings.style) {
+  if (['signal', 'depth', 'doors'].includes(next.style) && next.style !== settings.style) {
     settings.style = next.style;
     if (win) loadWallpaperPage();
   }
@@ -125,7 +125,7 @@ async function chooseImage() {
 }
 
 function loadWallpaperPage() {
-  win.loadFile(path.join(__dirname, settings.style === 'depth' ? 'depth.html' : 'index.html'), { hash: 'wallpaper' });
+  win.loadFile(path.join(__dirname, { depth: 'depth.html', doors: 'doors.html' }[settings.style] || 'index.html'), { hash: 'wallpaper' });
 }
 
 function showWallpaper() {

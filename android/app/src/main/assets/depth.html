@@ -224,5 +224,5 @@ load(pictures[0]);since=1;strip();restore();requestAnimationFrame(frame);
 if(WALL&&parent===window)setInterval(()=>{restore();
  // Android: the app screen can switch the wallpaper back to Signal
  let style;try{style=JSON.parse(read('nyxLook')).style}catch{}
- if(style==='signal')location.replace('index.html#wallpaper')},1500);
+ const page={signal:'index.html',doors:'doors.html'}[style];if(page)location.replace(page+'#wallpaper')},1500);
 </script>

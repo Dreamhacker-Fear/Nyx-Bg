@@ -85,7 +85,7 @@ setInterval(()=>{if(finger||document.hidden||paused)return;finger={x:W/2+rnd(-R,
 addEventListener('devicemotion',onShake);addEventListener('deviceorientation',onTilt);
 // Android: the app screen saves the look, the wallpaper picks it up
 let seen='';
-function readLook(){const raw=localStorage.getItem('nyxLook');if(raw&&raw!==seen&&parent===window){seen=raw;const s=JSON.parse(raw);if(s.style==='depth'&&location.hash==='#wallpaper'){location.replace('depth.html#wallpaper');return}applyLook({...s,image:s.image||''})}}
+function readLook(){const raw=localStorage.getItem('nyxLook');if(raw&&raw!==seen&&parent===window){seen=raw;const s=JSON.parse(raw);const page={depth:'depth.html',doors:'doors.html'}[s.style];if(page&&location.hash==='#wallpaper'){location.replace(page+'#wallpaper');return}applyLook({...s,image:s.image||''})}}
 readLook();setInterval(readLook,1000);
 </script>
 </body>

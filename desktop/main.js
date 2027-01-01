@@ -15,7 +15,7 @@ const DEFAULTS = {
 let settings = { ...DEFAULTS };
 let win, ui, tray, quitting = false;
 
-function attachToDesktop(hwnd) {
+function attachToDesktop(hwnd, callback) {
   const ps = String.raw`
 Add-Type @"
 using System;
@@ -32,6 +32,7 @@ public class DesktopApi {
 }
 "@
 $prog = [DesktopApi]::FindWindow('Progman', $null)
+if ($prog -eq [IntPtr]::Zero) { throw 'Windows desktop host (Progman) was not found.' }
 [IntPtr]$r = [IntPtr]::Zero
 [void][DesktopApi]::SendMessageTimeout($prog, 0x052C, [IntPtr]::Zero, [IntPtr]::Zero, 0, 1000, [ref]$r)
 $script:worker = [IntPtr]::Zero
@@ -43,14 +44,18 @@ $script:worker = [IntPtr]::Zero
   }
   return $true
 },[IntPtr]::Zero) | Out-Null
-if ($script:worker -eq [IntPtr]::Zero) { $script:worker = $prog }
+# Never parent the wallpaper to Progman: that fallback can cover desktop icons.
+if ($script:worker -eq [IntPtr]::Zero) { throw 'A safe WorkerW wallpaper layer was not found; wallpaper was not attached.' }
 $child = [IntPtr]::new([Int64]::Parse('__HWND__', [Globalization.NumberStyles]::HexNumber))
+if ($child -eq [IntPtr]::Zero) { throw 'Wallpaper window handle is invalid.' }
 [void][DesktopApi]::SetParent($child,$script:worker)
 [void][DesktopApi]::SetWindowLongPtr($child,-16,[IntPtr]0x50000000)
-[void][DesktopApi]::SetWindowPos($child,[IntPtr]::Zero,0,0,0,0,0x0001 -bor 0x0002 -bor 0x0010)
+# Keep the wallpaper at the bottom of the WorkerW child z-order, without moving or resizing it.
+[void][DesktopApi]::SetWindowPos($child,[IntPtr]1,0,0,0,0,0x0001 -bor 0x0002 -bor 0x0010 -bor 0x0020)
 `.replace('__HWND__', hwnd);
   execFile('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-Command',ps], {windowsHide:true}, (err) => {
-    if (err) console.error('Could not attach wallpaper window:', err.message);
+    if (err) console.error('Could not safely attach wallpaper window:', err.message);
+    callback?.(err || null);
   });
 }
 
@@ -139,8 +144,16 @@ function showWallpaper() {
   win.setMenuBarVisibility(false);
   loadWallpaperPage();
   win.once('ready-to-show', () => {
-    win.showInactive();
-    attachToDesktop(win.getNativeWindowHandle().readBigUInt64LE(0).toString(16));
+    // Attach while hidden. If Windows does not expose a safe WorkerW layer,
+    // leave the wallpaper hidden rather than covering desktop icons or apps.
+    const wallpaperWindow = win;
+    attachToDesktop(wallpaperWindow.getNativeWindowHandle().readBigUInt64LE(0).toString(16), (err) => {
+      if (err) {
+        wallpaperWindow.hide();
+        return;
+      }
+      if (!wallpaperWindow.isDestroyed()) wallpaperWindow.showInactive();
+    });
   });
   win.on('closed', () => { win = null; });
 }

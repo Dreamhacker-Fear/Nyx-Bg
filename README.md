@@ -11,52 +11,55 @@ The copies of `forms.js` next to each `index.html` must stay identical.
 ## Backgrounds
 The app has three: **Signal** (the particle forms), **Depth** (your own pictures as a 3D cloud of grains that scatters and gathers) and **Doors** (an endless walk through six ASCII worlds, in colour or black and white). Pick one in the app. Depth and Doors need WebGL2.
 
-## Latest downloads
+## Download NYX
 
-All links below point to the newest published release (they update automatically when a new build is published).
+**Choose the download for your device. Most people only need one of these two buttons:**
 
 <p align="center">
   <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Setup.exe">
-    <img alt="Download Windows installer" src="https://img.shields.io/badge/Download-Windows%20Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white">
-  </a>
-  &nbsp;
-  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Portable.exe">
-    <img alt="Download portable Windows EXE" src="https://img.shields.io/badge/Download-Portable%20Windows%20EXE-0078D4?style=for-the-badge&logo=windows&logoColor=white">
+    <img alt="Download NYX for Windows — recommended installer" src="https://img.shields.io/badge/Windows-Download%20Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   </a>
   &nbsp;
   <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX.apk">
-    <img alt="Download latest Android APK" src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-  </a>
-  &nbsp;
-  <a href="https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Windows.zip">
-    <img alt="Download Windows ZIP for Lively" src="https://img.shields.io/badge/Download-Lively%20Windows%20ZIP-0078D4?style=for-the-badge&logo=windows&logoColor=white">
+    <img alt="Download NYX for Android APK" src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   </a>
 </p>
 
-The Windows installer and portable EXE include the latest desktop wallpaper-layer safety fix. The Android button downloads the latest published APK.
+- **Windows PC:** Click **Windows — Download Installer**. This is the normal choice. Run the downloaded installer and follow the prompts.
+- **Android phone:** Click **Android — Download APK**. Open the APK to install it; Android may ask you to allow installation from your browser.
 
-These buttons download the latest published build directly. The files become available after the GitHub Actions build finishes successfully.
+These links always point to the newest published release.
+
+### Other Windows options (only if you need them)
+
+- **Portable version:** [Download NYX-SIGNAL-Portable.exe](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Portable.exe) — use this if you specifically want to run NYX without installing it.
+- **Lively Wallpaper package:** [Download NYX-SIGNAL-Windows.zip](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases/latest/download/NYX-SIGNAL-Windows.zip) — use this only if you already use [Lively Wallpaper](https://www.rocksdanister.com/lively/).
+
+[View build status](https://github.com/Dreamhacker-Fear/Nyx-Bg/actions/workflows/build.yml) · [View all releases](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases)
 
 > **Colour controls:** The Android app has two particle colour wheels. The Windows app has wheels for particles and background, plus your own background picture.
 
-### Which Windows download?
-- **Standalone EXE:** Download `NYX-SIGNAL-Portable.exe` and run it. No separate wallpaper engine, browser, or runtime installation is required. This is the easiest option for most Windows users.
-- **Windows ZIP (Lively):** Use this if you already use Lively Wallpaper.
+## Windows — installer (recommended)
 
-[View build status](https://github.com/Dreamhacker-Fear/Nyx-Bg/actions/workflows/build.yml) · [View releases](https://github.com/Dreamhacker-Fear/Nyx-Bg/releases)
+1. Download the Windows installer using the button above.
+2. Run the downloaded installer and follow the prompts.
+3. Windows may show a security confirmation because the app is not code-signed.
+4. Launch NYX SIGNAL. Closing the window keeps the wallpaper running; quit from the tray icon.
 
-## Windows — standalone EXE
-1. Download **NYX-SIGNAL-Portable.exe** from the button above.
-2. Run the EXE. Windows may show a security confirmation because the app is not code-signed.
-3. NYX SIGNAL opens its app window and shows the wallpaper. Closing the window keeps the wallpaper running; quit from the tray icon.
+## Windows — portable version
+
+1. Download **NYX-SIGNAL-Portable.exe** from the optional link above.
+2. Run the EXE. No separate wallpaper engine, browser, or runtime installation is required.
 
 ## Windows — Lively Wallpaper
+
 1. Install [Lively Wallpaper](https://www.rocksdanister.com/lively/).
-2. Download and extract the Windows ZIP above.
+2. Download and extract the Windows ZIP from the optional link above.
 3. Import the `NYX-SIGNAL` folder into Lively.
 
 ## Android
-1. Download the APK above.
+
+1. Download the APK using the Android button above.
 2. Open the downloaded APK and install NYX.
 3. Open NYX and tap **Set wallpaper**.
 4. Change particle colours on the app screen; the wallpaper picks them up.

@@ -28,6 +28,7 @@
       "nyx.js",
       "video.html",
       "videostore.js",
+      "brush.js",
       "clips/**",
       "forms.js",
       "build/icon.png"

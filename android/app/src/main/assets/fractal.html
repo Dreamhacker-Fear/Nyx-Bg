@@ -18,9 +18,10 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 
 float world(vec3 p){
  float d;
- if(v==0){ // sponge city
-  vec3 q=mod(p,4.)-2.;float s=1.;d=box(q,vec3(1.7));
-  for(int i=0;i<4;i++){vec3 a=mod(q*s+1.,2.)-1.;s*=3.;vec3 r=abs(1.-3.*abs(a));d=max(d,(min(max(r.x,r.y),min(max(r.y,r.z),max(r.z,r.x)))-1.)/s);}
+ if(v==0){ // one giant sponge cube floating in space, holes big enough to fly through
+  vec3 q=p/8.;float s=1.;d=box(q,vec3(1.));
+  for(int i=0;i<5;i++){vec3 a=mod(q*s,2.)-1.;s*=3.;vec3 r=abs(1.-3.*abs(a));d=max(d,(min(max(r.x,r.y),min(max(r.y,r.z),max(r.z,r.x)))-1.)/s);}
+  d*=8.;
  }else if(v==1){ // crystal pyramids
   vec3 q=mod(p,5.)-2.5;float s=1.;for(int i=0;i<6;i++){if(q.x+q.y<0.)q.xy=-q.yx;if(q.x+q.z<0.)q.xz=-q.zx;if(q.y+q.z<0.)q.zy=-q.yz;q=q*2.-1.7;s*=2.;}d=(length(q)-1.6)/s;
  }else if(v==2){ // folded temple
@@ -46,10 +47,36 @@ float man(vec3 q){
  d=min(d,cap(q,vec3(0,-.06,0),vec3(-.08,-.25,wave),.026));d=min(d,cap(q,vec3(0,-.06,0),vec3(.08,-.25,-wave),.026));
  return d;}
 vec3 pal(float t){return .5+.5*cos(6.283*(t+vec3(0,.33,.67)));}
+// orange, yellow, pink, violet, blue and round again
+vec3 warm(float t){vec3 c[5]=vec3[](vec3(1.,.52,.14),vec3(1.,.84,.34),vec3(1.,.4,.68),vec3(.62,.36,.95),vec3(.32,.58,1.));
+ t=fract(t)*5.;int i=int(t);return mix(c[i],c[(i+1)%5],smoothstep(0.,1.,fract(t)));}
+vec3 sponge(vec3 ro,vec3 rd,vec2 uv,out float dist){
+ vec3 sky=mix(vec3(.035,.03,.08),vec3(.11,.07,.17),.5+.5*rd.y);
+ vec2 s=vec2(atan(rd.x,rd.z),rd.y)*vec2(60.,90.);float st=hash(floor(s));sky+=step(.985,st)*.5*smoothstep(.5,0.,abs(fract(s.x)-.5));
+ float t=0.;int n=0;bool hit=false;
+ for(;n<130;n++){float h=world(ro+rd*t);if(h<.0012*(1.+t)){hit=true;break;}t+=h;if(t>70.)break;}
+ dist=hit?t:1e3;if(!hit&&n<129)return sky;
+ vec3 p=ro+rd*t;float e=.0015*(1.+t);vec2 k=vec2(1,-1);
+ vec3 nn=normalize(k.xyy*world(p+k.xyy*e)+k.yyx*world(p+k.yyx*e)+k.yxy*world(p+k.yxy*e)+k.xxx*world(p+k.xxx*e));
+ vec3 sun=normalize(vec3(.6,.75,-.35));float sh=1.,m=.04;
+ for(int i=0;i<24;i++){float h=world(p+nn*.02+sun*m);sh=min(sh,8.*h/m);m+=clamp(h,.04,1.);if(sh<.02||m>10.)break;}
+ sh=clamp(sh,0.,1.);
+ float hue=dot(p,vec3(.021,.017,.025))+.06*sin(p.x*.5+p.z*.4)+T*.018+dot(abs(nn),vec3(0.,.07,.14));
+ vec3 base=warm(hue),col=base*(.72+.28*max(dot(nn,sun),0.)*sh+.2*sh+.1*nn.y);
+ col*=1.-.55*smoothstep(25.,130.,float(n));
+ // glowing seams, brightest where they cross
+ vec3 g=abs(fract(p*(27./16.))-.5);vec3 line=smoothstep(.43,.5,g)*(1.-abs(nn));
+ float seam=max(line.x,max(line.y,line.z)),cross_=line.x*line.y+line.y*line.z+line.z*line.x;
+ col+=warm(hue+.22)*(seam*.3+cross_*.8)*exp(-t*.07);
+ return mix(sky,col,exp(-t*t*.0004));}
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-res)/min(res.x,res.y);
  vec3 rd=normalize(uv.x*rt+uv.y*up+1.25*fw);
  vec3 mp=ro+fw*1.5+rt*sin(T*.8)*.2+up*(-.22+sin(T*1.3)*.1);
+ if(v==0){float dist;vec3 col=sponge(ro,rd,uv,dist);
+  float t2=-1.,m=0.;for(int i=0;i<40;i++){vec3 mq=ro+rd*m-mp;float h=man(vec3(dot(mq,rt),dot(mq,up),dot(mq,fw)));if(h<.003){t2=m;break;}m+=h;if(m>3.)break;}
+  if(t2>0.&&t2<dist+.6)col=vec3(.96);
+  o=vec4(col*smoothstep(0.,.9,age),1);return;}
  float t=0.,tm=-1.,mt=0.;for(int i=0;i<40;i++){vec3 mq=ro+rd*mt-mp;float h=man(vec3(dot(mq,rt),dot(mq,up),dot(mq,fw)));if(h<.003){tm=mt;break;}mt+=h;if(mt>3.)break;}
  float glow=0.;bool hit=false;int n=0;
  for(;n<80;n++){float h=world(ro+rd*t);if(h<.002+t*.0015){hit=true;break;}t+=h*(v==2||v==3?.65:.85);glow+=.004/(.02+h*h*8.);if(t>22.)break;}
@@ -71,8 +98,8 @@ void main(){
 const md=(x,m)=>x-m*Math.floor(x/m),len=(x,y,z)=>Math.hypot(x,y,z);
 const sdBox=(x,y,z,a,b,c)=>{const i=Math.abs(x)-a,j=Math.abs(y)-b,k=Math.abs(z)-c;return len(Math.max(i,0),Math.max(j,0),Math.max(k,0))+Math.min(Math.max(i,j,k),0)};
 function world(px,py,pz){let d,s=1,x,y,z,t;
- if(scene===0){x=md(px,4)-2;y=md(py,4)-2;z=md(pz,4)-2;d=sdBox(x,y,z,1.7,1.7,1.7);
-  for(let i=0;i<4;i++){const a=md(x*s+1,2)-1,b=md(y*s+1,2)-1,c=md(z*s+1,2)-1;s*=3;const i_=Math.abs(1-3*Math.abs(a)),j=Math.abs(1-3*Math.abs(b)),k=Math.abs(1-3*Math.abs(c));d=Math.max(d,(Math.min(Math.max(i_,j),Math.max(j,k),Math.max(k,i_))-1)/s)}return d}
+ if(scene===0){x=px/8;y=py/8;z=pz/8;d=sdBox(x,y,z,1,1,1);
+  for(let i=0;i<5;i++){const a=md(x*s,2)-1,b=md(y*s,2)-1,c=md(z*s,2)-1;s*=3;const i_=Math.abs(1-3*Math.abs(a)),j=Math.abs(1-3*Math.abs(b)),k=Math.abs(1-3*Math.abs(c));d=Math.max(d,(Math.min(Math.max(i_,j),Math.max(j,k),Math.max(k,i_))-1)/s)}return d*8}
  if(scene===1){x=md(px,5)-2.5;y=md(py,5)-2.5;z=md(pz,5)-2.5;
   for(let i=0;i<6;i++){if(x+y<0){t=x;x=-y;y=-t}if(x+z<0){t=x;x=-z;z=-t}if(y+z<0){t=z;z=-y;y=-t}x=x*2-1.7;y=y*2-1.7;z=z*2-1.7;s*=2}return (len(x,y,z)-1.6)/s}
  if(scene===2){x=md(px,6)-3;y=md(py,6)-3;z=md(pz,6)-3;d=1e3;const c=Math.cos(.22),n=Math.sin(.22);
@@ -88,21 +115,38 @@ function world(px,py,pz){let d,s=1,x,y,z,t;
 const heading=(yaw,pitch)=>[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)];
 // how far you can go that way before touching something
 function clear(dir,max){let t=0;while(t<max){const h=world(pos[0]+dir[0]*t,pos[1]+dir[1]*t,pos[2]+dir[2]*t);if(h<.08)break;t+=Math.max(h*.7,.03)}return Math.min(t,max)}
-function spawn(){let best=-1;for(let i=0;i<400;i++){const q=[Math.random()*12,Math.random()*12,Math.random()*12],h=Math.min(world(...q),.8);if(h>best){best=h;pos=q}}
+function spawn(){if(scene===0){pos=[10,7,-19];yaw=Math.atan2(-10,19);pitch=-.28;goal=[0,0,-13];from=null;stuck=0;idle=2;return}
+ let best=-1;for(let i=0;i<400;i++){const q=[Math.random()*12,Math.random()*12,Math.random()*12],h=Math.min(world(...q),.8);if(h>best){best=h;pos=q}}
  let far=-1;for(let i=0;i<24;i++){const a=i/24*6.283,c=clear(heading(a,0),8);if(c>far){far=c;yaw=a}}pitch=0}
 function basis(){const fw=heading(yaw,pitch),rt=[Math.cos(yaw),0,-Math.sin(yaw)],up=[fw[1]*rt[2]-fw[2]*rt[1],fw[2]*rt[0]-fw[0]*rt[2],fw[0]*rt[1]-fw[1]*rt[0]];return{fw,rt,up}}
-function turnTo(y,p,k){yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k;pitch+=(Math.max(-1.3,Math.min(1.3,p))-pitch)*k}
+function turnTo(y,p,k){yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k;pitch+=(Math.max(-1.55,Math.min(1.55,p))-pitch)*k}
+// left alone in the sponge cube, the flyer tours its tunnels: every point here is open, and so is the way to its neighbours
+const R=16/3,NODES=[];for(const a of[-R,0,R])for(const b of[-R,0,R])for(const c of[-R,0,R])if(!a||!b||!c)NODES.push([a,b,c]);
+let goal=null,from=null,stuck=0;
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),toward=a=>{const v=[a[0]-pos[0],a[1]-pos[1],a[2]-pos[2]],l=len(...v)||1;return v.map(x=>x/l)};
+const seen=a=>{const d=dist(a,pos);return clear(toward(a),d)>=d-.2};
+function next(){const out=goal&&goal.some(x=>Math.abs(x)>9);
+ let list=NODES.filter(n=>goal&&Math.abs(dist(n,goal)-R)<.1&&(!from||dist(n,from)>.1));
+ if(!goal||out||!list.length){const all=[...NODES,...[0,1,2].flatMap(i=>[-13,13].map(x=>{const q=[0,0,0];q[i]=x;return q}))].filter(seen).sort((a,b)=>dist(a,pos)-dist(b,pos));
+  from=null;goal=all.find(n=>dist(n,pos)>1)||[Math.sign(pos[0]||1)*13,0,0];return}
+ // now and then pop out of the cube to see it from outside
+ if(goal.filter(x=>!x).length===2&&Math.random()<.1){const i=goal.findIndex(x=>x);from=goal;goal=goal.map((x,j)=>j===i?Math.sign(x)*13:0);return}
+ from=goal;goal=list[Math.floor(Math.random()*list.length)]}
+function tour(dt){stuck+=dt;if(!goal||dist(pos,goal)<.5||stuck>12){if(stuck>12)goal=null;next();stuck=0}
+ const d=toward(goal);turnTo(Math.atan2(d[0],d[2]),Math.asin(d[1]),1-Math.exp(-dt*3.5))}
 function fly(dt){
  if(f){// steer to wherever the finger is
   const m=Math.min(innerWidth,innerHeight),x=(f.x*2-innerWidth)/m,y=(innerHeight-f.y*2)/m,{fw,rt,up}=basis(),d=[0,1,2].map(i=>x*rt[i]+y*up[i]+1.25*fw[i]),l=len(...d);
-  turnTo(Math.atan2(d[0],d[2]),Math.asin(d[1]/l),1-Math.exp(-dt*2.2));idle=0}
+  turnTo(Math.atan2(d[0],d[2]),Math.asin(d[1]/l),1-Math.exp(-dt*2.2));idle=0;goal=null}
  else{idle+=dt;// on its own: turn toward open space before hitting a wall
-  if(idle>1.5&&clear(heading(yaw,pitch),1.6)<1.4){let far=-1,by=yaw,bp=pitch;for(const[a,b]of[[.6,0],[-.6,0],[0,.5],[0,-.5],[1.4,0],[-1.4,0],[2.6,0],[0,0]]){const c=clear(heading(yaw+a,pitch*.5+b),2.5);if(c>far){far=c;by=yaw+a;bp=pitch*.5+b}}turnTo(by,bp,1-Math.exp(-dt*2.5))}}
- const v=heading(yaw,pitch);
- for(let n=0;n<4;n++){for(let i=0;i<3;i++)pos[i]+=v[i]*.9*dt/4;
+  if(scene===0){if(idle>1.5)tour(dt)}
+  else if(idle>1.5&&clear(heading(yaw,pitch),1.6)<1.4){let far=-1,by=yaw,bp=pitch;for(const[a,b]of[[.6,0],[-.6,0],[0,.5],[0,-.5],[1.4,0],[-1.4,0],[2.6,0],[0,0]]){const c=clear(heading(yaw+a,pitch*.5+b),2.5);if(c>far){far=c;by=yaw+a;bp=pitch*.5+b}}turnTo(by,bp,1-Math.exp(-dt*2.5))}}
+ const v=heading(yaw,pitch),speed=scene===0?1.6:.9;
+ for(let n=0;n<4;n++){for(let i=0;i<3;i++)pos[i]+=v[i]*speed*dt/4;
   const h=world(...pos);if(h<.14){const e=.003,g=[0,1,2].map(i=>{const a=[...pos],b=[...pos];a[i]+=e;b[i]-=e;return world(...a)-world(...b)}),l=len(...g)||1;for(let i=0;i<3;i++)pos[i]+=g[i]/l*(.14-h)}}}
 function draw(){const d=Math.min(devicePixelRatio,2),k=Math.min(1,720/(Math.max(innerWidth,innerHeight)*d)),W=Math.round(innerWidth*d*k),H=Math.round(innerHeight*d*k);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
- const b=basis();gl.viewport(0,0,W,H);gl.useProgram(P);gl.uniform2f(U(P,'res'),W,H);gl.uniform3f(U(P,'ro'),...pos);for(const n of['fw','rt','up'])gl.uniform3f(U(P,n),...b[n]);gl.uniform1f(U(P,'T'),T%600);gl.uniform1f(U(P,'age'),age);gl.uniform1i(U(P,'v'),scene);gl.drawArrays(gl.TRIANGLES,0,3)}
+ const b=basis();if(scene===0){const a=Math.sin(T*.17)*.45,c=Math.cos(a),s=Math.sin(a),r=b.rt,u=b.up;b.rt=r.map((x,i)=>x*c+u[i]*s);b.up=u.map((x,i)=>x*c-r[i]*s)}
+ gl.viewport(0,0,W,H);gl.useProgram(P);gl.uniform2f(U(P,'res'),W,H);gl.uniform3f(U(P,'ro'),...pos);for(const n of['fw','rt','up'])gl.uniform3f(U(P,n),...b[n]);gl.uniform1f(U(P,'T'),T%600);gl.uniform1f(U(P,'age'),age);gl.uniform1i(U(P,'v'),scene);gl.drawArrays(gl.TRIANGLES,0,3)}
 let scene=0,age=0,T=0,last=performance.now(),paused=false,pos=[0,0,0],yaw=0,pitch=0,idle=0,f=null;
 window.nyxDesktop?.onSettings?.(l=>paused=!!l.paused);
 const setScene=n=>{scene=(n+COUNT)%COUNT;age=0;spawn()};

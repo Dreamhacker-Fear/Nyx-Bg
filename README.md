@@ -14,7 +14,7 @@ Pick one in the app:
 - **Signal**: the particle forms.
 - **Depth**: your own pictures as a 3D cloud of grains.
 - **Doors**: a walk through twelve ASCII worlds, in colour or black and white.
-- **Fractal**: six flights through endless shapes.
+- **Fractal**: six worlds to fly through. Hold where you want to go, quick tap for the next.
 - **Noir**: six black and white ASCII scenes.
 - **Forms**: flower, eye, clockwork and jellyfish built out of characters.
 - **Video**: any video from your own device, looping without sound.

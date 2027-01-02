@@ -54,7 +54,7 @@ body[data-style=signal] [data-for]:not([data-for=signal]),body[data-style=depth]
   <div class="row"><button id="choose">Choose picture…</button><button id="remove">Remove</button></div>
   <label>Darken <input type="range" id="dim" min="0" max="90"></label>
  </section>
- <section data-for="tap"><p class="note" style="margin:0">Drag to look around, tap for the next scene.</p></section>
+ <section data-for="tap"><p id="tapnote" class="note" style="margin:0">Drag to look around, tap for the next scene.</p></section>
  <section data-for="video"><div class="row"><button id="vpick">Add videos…</button></div><div id="vlib"></div><div class="row" id="vfit" style="margin:0"><button data-fit="fit">Whole picture</button><button data-fit="fill">Fill screen</button></div><p class="note" id="vnote">The video stays on this device. Sound is off.</p><input type="file" id="vfile" accept="video/*" multiple hidden></section>
  <section data-for="doors"><div class="row" id="look"><button data-look="colour">Colour</button><button data-look="mono">Mono</button></div><label>Walking speed <input type="range" id="speed" min="25" max="250"></label></section>
  <section><h2>Settings</h2>
@@ -100,7 +100,7 @@ const pickers={a:picker('a','Start'),b:picker('b','End'),bg:picker('bg','Top'),b
 $('tabs').firstChild.click();
 const PAGES={signal:'index.html',depth:'depth.html',doors:'doors.html',fractal:'fractal.html',noir:'noir.html',ascii:'ascii.html',video:'video.html'};
 function useStyle(style){if(!PAGES[style])style='signal';document.body.dataset.style=style;
- for(const b of $('style').children)b.classList.toggle('on',b.dataset.style===style);if($('preview').getAttribute('src')!==PAGES[style])$('preview').src=PAGES[style]}
+ for(const b of $('style').children)b.classList.toggle('on',b.dataset.style===style);$('tapnote').textContent=style==='fractal'?'Hold a finger where you want to fly. Quick tap for the next world.':'Drag to look around, tap for the next scene.';if($('preview').getAttribute('src')!==PAGES[style])$('preview').src=PAGES[style]}
 for(const b of $('style').children)b.onclick=()=>{send({style:b.dataset.style});useStyle(b.dataset.style)};
 function useLook(v){for(const b of $('look').children)b.classList.toggle('on',b.dataset.look===v)}
 for(const b of $('look').children)b.onclick=()=>{useLook(b.dataset.look);try{localStorage.setItem('nyxDoorsLook',b.dataset.look)}catch{}};

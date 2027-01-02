@@ -9,14 +9,13 @@ function prog(fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,
 const U=(p,n)=>gl.getUniformLocation(p,n);
 const COUNT=6;
 const P=prog(`
-uniform vec2 res,look;uniform float T,age;uniform int v;out vec4 o;
+uniform vec2 res;uniform vec3 ro,fw,rt,up;uniform float T,age;uniform int v;out vec4 o;
 float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float cap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r;}
 float box(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 
-vec3 path(float z){return vec3(sin(z*.23)*.35,cos(z*.19)*.35,z);}
 float world(vec3 p){
  float d;
  if(v==0){ // sponge city
@@ -37,7 +36,7 @@ float world(vec3 p){
   vec3 q=p;q.xz=mod(q.xz,3.)-1.5;d=length(q.xz)-.28-.08*sin(p.y*8.);
   vec3 r=p;r.y=mod(r.y,2.)-1.;r.xz=mod(r.xz+1.5,3.)-1.5;d=min(d,length(vec2(length(r.xz)-.9,r.y))-.07);
  }
- return max(d,.75-length(p.xy-path(p.z).xy));}
+ return d;}
 // the little flyer
 float man(vec3 q){
  q.yz*=rot(-.9);q.xy*=rot(sin(T*1.1)*.35);float wave=sin(T*5.)*.04;
@@ -49,11 +48,9 @@ float man(vec3 q){
 vec3 pal(float t){return .5+.5*cos(6.283*(t+vec3(0,.33,.67)));}
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-res)/min(res.x,res.y);
- float z=T*1.1;vec3 ro=path(z),ta=path(z+1.),fw=normalize(ta-ro),rt=normalize(cross(vec3(sin(T*.13)*.5,1,0),fw)),up=cross(fw,rt);
  vec3 rd=normalize(uv.x*rt+uv.y*up+1.25*fw);
- rd.yz*=rot(look.y);rd.xz*=rot(look.x);
- vec3 mp=path(z+1.5)+vec3(sin(T*.8)*.22,-.12+sin(T*1.3)*.12,0);
- float t=0.,tm=-1.,mt=0.;for(int i=0;i<40;i++){float h=man(ro+rd*mt-mp);if(h<.003){tm=mt;break;}mt+=h;if(mt>3.)break;}
+ vec3 mp=ro+fw*1.5+rt*sin(T*.8)*.2+up*(-.22+sin(T*1.3)*.1);
+ float t=0.,tm=-1.,mt=0.;for(int i=0;i<40;i++){vec3 mq=ro+rd*mt-mp;float h=man(vec3(dot(mq,rt),dot(mq,up),dot(mq,fw)));if(h<.003){tm=mt;break;}mt+=h;if(mt>3.)break;}
  float glow=0.;bool hit=false;int n=0;
  for(;n<80;n++){float h=world(ro+rd*t);if(h<.002+t*.0015){hit=true;break;}t+=h*(v==2||v==3?.65:.85);glow+=.004/(.02+h*h*8.);if(t>22.)break;}
  vec3 sky=pal(rd.x*.3+rd.y*.2+T*.02+float(v)*.17)*.18+step(.996,hash(floor(rd.xy*90.)))*.8;
@@ -69,18 +66,53 @@ void main(){
  if(tm>0.&&(!hit||tm<t+.6))col=vec3(1);
  else col+=vec3(.5,.7,1.)*exp(-dot(cross(mp-ro,rd),cross(mp-ro,rd))*25.)*.35;
  col*=1.-.18*dot(uv,uv)*.6;
- o=vec4(col*smoothstep(0.,.9,age)*smoothstep(22.,21.,age),1);}`);
+ o=vec4(col*smoothstep(0.,.9,age),1);}`);
+// the same six worlds again, in JS, so the flyer can feel the walls and slide through the holes
+const md=(x,m)=>x-m*Math.floor(x/m),len=(x,y,z)=>Math.hypot(x,y,z);
+const sdBox=(x,y,z,a,b,c)=>{const i=Math.abs(x)-a,j=Math.abs(y)-b,k=Math.abs(z)-c;return len(Math.max(i,0),Math.max(j,0),Math.max(k,0))+Math.min(Math.max(i,j,k),0)};
+function world(px,py,pz){let d,s=1,x,y,z,t;
+ if(scene===0){x=md(px,4)-2;y=md(py,4)-2;z=md(pz,4)-2;d=sdBox(x,y,z,1.7,1.7,1.7);
+  for(let i=0;i<4;i++){const a=md(x*s+1,2)-1,b=md(y*s+1,2)-1,c=md(z*s+1,2)-1;s*=3;const i_=Math.abs(1-3*Math.abs(a)),j=Math.abs(1-3*Math.abs(b)),k=Math.abs(1-3*Math.abs(c));d=Math.max(d,(Math.min(Math.max(i_,j),Math.max(j,k),Math.max(k,i_))-1)/s)}return d}
+ if(scene===1){x=md(px,5)-2.5;y=md(py,5)-2.5;z=md(pz,5)-2.5;
+  for(let i=0;i<6;i++){if(x+y<0){t=x;x=-y;y=-t}if(x+z<0){t=x;x=-z;z=-t}if(y+z<0){t=z;z=-y;y=-t}x=x*2-1.7;y=y*2-1.7;z=z*2-1.7;s*=2}return (len(x,y,z)-1.6)/s}
+ if(scene===2){x=md(px,6)-3;y=md(py,6)-3;z=md(pz,6)-3;d=1e3;const c=Math.cos(.22),n=Math.sin(.22);
+  for(let i=0;i<5;i++){x=Math.abs(x);y=Math.abs(y);z=Math.abs(z);if(x<y){t=x;x=y;y=t}if(x<z){t=x;x=z;z=t}t=x;x=c*t-n*y;y=n*t+c*y;
+   d=Math.min(d,sdBox(x-1.6,y-.4,z-.4,1.1,.16,.16)/s);x=(x-1.3)*1.9;y=(y-.7)*1.9;z=(z-.5)*1.9;s*=1.9}return d}
+ if(scene===3){const g=(a,b,c)=>Math.sin(a)*Math.cos(c)+Math.sin(b)*Math.cos(a)+Math.sin(c)*Math.cos(b);x=px*2.1;y=py*2.1;z=pz*2.1;
+  return Math.max((Math.abs(g(x,y,z))-.18)/3.4,-(Math.abs(g(x*3,y*3,z*3))-.35)/9)}
+ if(scene===4){x=md(px,3)-1.5;y=md(py,3)-1.5;z=md(pz,1.5)-.75;const r=Math.floor(pz/1.5)*.35+T*.2,c=Math.cos(r),n=Math.sin(r);t=x;x=c*t-n*y;y=n*t+c*y;
+  const a=Math.abs(x)-1.15,b=Math.abs(y)-1.15,e=Math.abs(z)-.18,f=Math.abs(a+.09)-.09,g=Math.abs(b+.09)-.09,h=Math.abs(e+.09)-.09,L=(i,j,k)=>len(Math.max(i,0),Math.max(j,0),Math.max(k,0));
+  return Math.min(Math.min(L(a,g,h),L(f,b,h),L(f,g,e))-.02,sdBox(x,y,z,.22,.22,.22)-.05)}
+ x=md(px,3)-1.5;z=md(pz,3)-1.5;d=Math.hypot(x,z)-.28-.08*Math.sin(py*8);y=md(py,2)-1;x=md(px+1.5,3)-1.5;z=md(pz+1.5,3)-1.5;
+ return Math.min(d,Math.hypot(Math.hypot(x,z)-.9,y)-.07)}
+const heading=(yaw,pitch)=>[Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),Math.cos(pitch)*Math.cos(yaw)];
+// how far you can go that way before touching something
+function clear(dir,max){let t=0;while(t<max){const h=world(pos[0]+dir[0]*t,pos[1]+dir[1]*t,pos[2]+dir[2]*t);if(h<.08)break;t+=Math.max(h*.7,.03)}return Math.min(t,max)}
+function spawn(){let best=-1;for(let i=0;i<400;i++){const q=[Math.random()*12,Math.random()*12,Math.random()*12],h=Math.min(world(...q),.8);if(h>best){best=h;pos=q}}
+ let far=-1;for(let i=0;i<24;i++){const a=i/24*6.283,c=clear(heading(a,0),8);if(c>far){far=c;yaw=a}}pitch=0}
+function basis(){const fw=heading(yaw,pitch),rt=[Math.cos(yaw),0,-Math.sin(yaw)],up=[fw[1]*rt[2]-fw[2]*rt[1],fw[2]*rt[0]-fw[0]*rt[2],fw[0]*rt[1]-fw[1]*rt[0]];return{fw,rt,up}}
+function turnTo(y,p,k){yaw+=Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))*k;pitch+=(Math.max(-1.3,Math.min(1.3,p))-pitch)*k}
+function fly(dt){
+ if(f){// steer to wherever the finger is
+  const m=Math.min(innerWidth,innerHeight),x=(f.x*2-innerWidth)/m,y=(innerHeight-f.y*2)/m,{fw,rt,up}=basis(),d=[0,1,2].map(i=>x*rt[i]+y*up[i]+1.25*fw[i]),l=len(...d);
+  turnTo(Math.atan2(d[0],d[2]),Math.asin(d[1]/l),1-Math.exp(-dt*2.2));idle=0}
+ else{idle+=dt;// on its own: turn toward open space before hitting a wall
+  if(idle>1.5&&clear(heading(yaw,pitch),1.6)<1.4){let far=-1,by=yaw,bp=pitch;for(const[a,b]of[[.6,0],[-.6,0],[0,.5],[0,-.5],[1.4,0],[-1.4,0],[2.6,0],[0,0]]){const c=clear(heading(yaw+a,pitch*.5+b),2.5);if(c>far){far=c;by=yaw+a;bp=pitch*.5+b}}turnTo(by,bp,1-Math.exp(-dt*2.5))}}
+ const v=heading(yaw,pitch);
+ for(let n=0;n<4;n++){for(let i=0;i<3;i++)pos[i]+=v[i]*.9*dt/4;
+  const h=world(...pos);if(h<.14){const e=.003,g=[0,1,2].map(i=>{const a=[...pos],b=[...pos];a[i]+=e;b[i]-=e;return world(...a)-world(...b)}),l=len(...g)||1;for(let i=0;i<3;i++)pos[i]+=g[i]/l*(.14-h)}}}
 function draw(){const d=Math.min(devicePixelRatio,2),k=Math.min(1,720/(Math.max(innerWidth,innerHeight)*d)),W=Math.round(innerWidth*d*k),H=Math.round(innerHeight*d*k);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
- gl.viewport(0,0,W,H);gl.useProgram(P);gl.uniform2f(U(P,'res'),W,H);gl.uniform2f(U(P,'look'),look[0],look[1]);gl.uniform1f(U(P,'T'),T%600);gl.uniform1f(U(P,'age'),age);gl.uniform1i(U(P,'v'),scene);gl.drawArrays(gl.TRIANGLES,0,3)}
-let scene=0,age=0,T=0,last=performance.now(),paused=false,look=[0,0],f=null;
+ const b=basis();gl.viewport(0,0,W,H);gl.useProgram(P);gl.uniform2f(U(P,'res'),W,H);gl.uniform3f(U(P,'ro'),...pos);for(const n of['fw','rt','up'])gl.uniform3f(U(P,n),...b[n]);gl.uniform1f(U(P,'T'),T%600);gl.uniform1f(U(P,'age'),age);gl.uniform1i(U(P,'v'),scene);gl.drawArrays(gl.TRIANGLES,0,3)}
+let scene=0,age=0,T=0,last=performance.now(),paused=false,pos=[0,0,0],yaw=0,pitch=0,idle=0,f=null;
 window.nyxDesktop?.onSettings?.(l=>paused=!!l.paused);
-const setScene=n=>{scene=(n+COUNT)%COUNT;age=0};
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);f={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false}};
-cv.onpointermove=e=>{if(!f)return;if(Math.hypot(e.clientX-f.sx,e.clientY-f.sy)>10)f.moved=true;look=[Math.max(-1.6,Math.min(1.6,look[0]-(e.clientX-f.x)*.005)),Math.max(-1,Math.min(1,look[1]+(e.clientY-f.y)*.004))];f.x=e.clientX;f.y=e.clientY};
-cv.onpointerup=()=>{if(f&&!f.moved)setScene(scene+1);f=null};cv.onpointercancel=()=>f=null;
+const setScene=n=>{scene=(n+COUNT)%COUNT;age=0;spawn()};
+// hold: fly toward your finger. quick tap: next world.
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);f={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,at:performance.now(),moved:false}};
+cv.onpointermove=e=>{if(!f)return;if(Math.hypot(e.clientX-f.sx,e.clientY-f.sy)>10)f.moved=true;f.x=e.clientX;f.y=e.clientY};
+cv.onpointerup=()=>{if(f&&!f.moved&&performance.now()-f.at<250)setScene(scene+1);f=null};cv.onpointercancel=()=>f=null;
 function tick(ms){if(paused){last=ms;requestAnimationFrame(tick);return}
  if(WALL&&ms-last<30){requestAnimationFrame(tick);return}
- const dt=Math.min(.1,(ms-last)/1000);last=ms;T+=dt;age+=dt;if(age>22&&!f)setScene(scene+1);
- draw();requestAnimationFrame(tick)}
-requestAnimationFrame(tick);
+ const dt=Math.min(.1,(ms-last)/1000);last=ms;T+=dt;age+=dt;if(age>45&&idle>30)setScene(scene+1);
+ fly(dt);draw();requestAnimationFrame(tick)}
+spawn();requestAnimationFrame(tick);
 </script>

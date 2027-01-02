@@ -40,8 +40,8 @@ label.check input:checked{background:var(--hi)}label.check input:checked::after{
 #look button.on,#vfit button.on{background:var(--hi);color:#0f1216}
 body[data-style=signal] [data-for]:not([data-for=signal]),body[data-style=depth] [data-for],body[data-style=doors] [data-for]:not([data-for=doors]),body[data-style=fractal] [data-for]:not([data-for=tap]),body[data-style=noir] [data-for]:not([data-for=tap]),body[data-style=ascii] [data-for]:not([data-for=tap]),body[data-style=video] [data-for]:not([data-for=video]),body:not([data-style=video]) [data-for=video],body:not([data-style=fractal],[data-style=noir],[data-style=ascii]) [data-for=tap]{display:none}
 #vlib{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}#vlib:empty{display:none}
-#vlib div{position:relative}#vlib video{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border:2px solid transparent;border-radius:10px;display:block;cursor:pointer}
-#vlib .on video{border-color:var(--hi)}#vlib button{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border-radius:50%;flex:none}
+#vlib div{position:relative}#vlib video,#vlib img{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border:2px solid transparent;border-radius:10px;display:block;cursor:pointer}
+#vlib .on video,#vlib .on img{border-color:var(--hi)}#vlib button{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border-radius:50%;flex:none}
 </style>
 </head>
 <body data-style="signal">
@@ -123,12 +123,15 @@ try{useFit(localStorage.getItem('nyxVideoFit')==='fill'?'fill':'fit')}catch{useF
 $('vpick').onclick=()=>$('vfile').click();
 // your videos: add several at once, tap one to play it
 let thumbs=[];
-const playing=()=>{try{return localStorage.getItem('nyxVideoName')||''}catch{return ''}};
-async function use(file){try{await nyxVideo.set(file);localStorage.setItem('nyxVideoName',file.name);localStorage.setItem('nyxVideoStamp',String(Date.now()));$('vnote').textContent='Playing: '+file.name;mark()}
+const playing=()=>{try{return localStorage.getItem('nyxVideoClip')||localStorage.getItem('nyxVideoName')||'nyx-clip-1'}catch{return ''}};
+const CLIPS=Array.from({length:9},(_,i)=>'nyx-clip-'+(i+1));
+function useClip(name){try{localStorage.setItem('nyxVideoClip',name);localStorage.setItem('nyxVideoStamp',String(Date.now()))}catch{}$('vnote').textContent='Playing: clip '+name.split('-')[2];mark()}
+async function use(file){try{await nyxVideo.set(file);localStorage.setItem('nyxVideoClip','');localStorage.setItem('nyxVideoName',file.name);localStorage.setItem('nyxVideoStamp',String(Date.now()));$('vnote').textContent='Playing: '+file.name;mark()}
  catch{$('vnote').textContent='That video could not be saved. Try a smaller one.'}}
 function mark(){for(const c of $('vlib').children)c.classList.toggle('on',c.dataset.name===playing())}
 async function library(){const keys=(await nyxVideo.keys()).filter(k=>String(k).startsWith('lib:'));
  thumbs.forEach(URL.revokeObjectURL);thumbs=[];$('vlib').textContent='';
+ for(const name of CLIPS){const cell=document.createElement('div'),im=document.createElement('img');cell.dataset.name=name;im.src='clips/'+name+'.jpg';im.alt='Clip '+name.split('-')[2];im.onclick=()=>useClip(name);cell.append(im);$('vlib').append(cell)}
  for(const key of keys){const file=await nyxVideo.one(key),cell=document.createElement('div'),v=document.createElement('video'),x=document.createElement('button'),url=URL.createObjectURL(file);
   thumbs.push(url);cell.dataset.name=file.name;v.muted=true;v.playsInline=true;v.preload='metadata';v.src=url+'#t=1';v.onclick=()=>use(file);
   x.textContent='×';x.title='Remove';x.onclick=async()=>{await nyxVideo.remove(key);library()};cell.append(v,x);$('vlib').append(cell)}

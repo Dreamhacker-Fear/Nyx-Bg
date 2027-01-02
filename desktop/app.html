@@ -39,6 +39,9 @@ label.check input:checked{background:var(--hi)}label.check input:checked::after{
 .note{color:var(--soft);margin:10px 0 0}
 #look button.on,#vfit button.on{background:var(--hi);color:#0f1216}
 body[data-style=signal] [data-for]:not([data-for=signal]),body[data-style=depth] [data-for],body[data-style=doors] [data-for]:not([data-for=doors]),body[data-style=fractal] [data-for]:not([data-for=tap]),body[data-style=noir] [data-for]:not([data-for=tap]),body[data-style=ascii] [data-for]:not([data-for=tap]),body[data-style=video] [data-for]:not([data-for=video]),body:not([data-style=video]) [data-for=video],body:not([data-style=fractal],[data-style=noir],[data-style=ascii]) [data-for=tap]{display:none}
+#vlib{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}#vlib:empty{display:none}
+#vlib div{position:relative}#vlib video{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border:2px solid transparent;border-radius:10px;display:block;cursor:pointer}
+#vlib .on video{border-color:var(--hi)}#vlib button{position:absolute;top:4px;right:4px;width:24px;height:24px;padding:0;border-radius:50%;flex:none}
 </style>
 </head>
 <body data-style="signal">
@@ -52,7 +55,7 @@ body[data-style=signal] [data-for]:not([data-for=signal]),body[data-style=depth]
   <label>Darken <input type="range" id="dim" min="0" max="90"></label>
  </section>
  <section data-for="tap"><p class="note" style="margin:0">Drag to look around, tap for the next scene.</p></section>
- <section data-for="video"><div class="row"><button id="vpick">Choose video…</button></div><div class="row" id="vfit" style="margin:0"><button data-fit="fit">Whole picture</button><button data-fit="fill">Fill screen</button></div><p class="note" id="vnote">The video stays on this device. Sound is off.</p><input type="file" id="vfile" accept="video/*" hidden></section>
+ <section data-for="video"><div class="row"><button id="vpick">Add videos…</button></div><div id="vlib"></div><div class="row" id="vfit" style="margin:0"><button data-fit="fit">Whole picture</button><button data-fit="fill">Fill screen</button></div><p class="note" id="vnote">The video stays on this device. Sound is off.</p><input type="file" id="vfile" accept="video/*" multiple hidden></section>
  <section data-for="doors"><div class="row" id="look"><button data-look="colour">Colour</button><button data-look="mono">Mono</button></div><label>Walking speed <input type="range" id="speed" min="25" max="250"></label></section>
  <section><h2>Settings</h2>
   <label class="check">Show on desktop<input type="checkbox" id="wallpaper"></label>
@@ -118,9 +121,23 @@ function useFit(v){for(const b of $('vfit').children)b.classList.toggle('on',b.d
 for(const b of $('vfit').children)b.onclick=()=>{useFit(b.dataset.fit);try{localStorage.setItem('nyxVideoFit',b.dataset.fit)}catch{}};
 try{useFit(localStorage.getItem('nyxVideoFit')==='fill'?'fill':'fit')}catch{useFit('fit')}
 $('vpick').onclick=()=>$('vfile').click();
-$('vfile').onchange=async e=>{const file=e.target.files[0];if(!file)return;
- try{await nyxVideo.set(file);localStorage.setItem('nyxVideoStamp',String(Date.now()));$('vnote').textContent='Playing: '+file.name}
- catch{$('vnote').textContent='That video could not be saved. Try a smaller one.'}e.target.value=''};
+// your videos: add several at once, tap one to play it
+let thumbs=[];
+const playing=()=>{try{return localStorage.getItem('nyxVideoName')||''}catch{return ''}};
+async function use(file){try{await nyxVideo.set(file);localStorage.setItem('nyxVideoName',file.name);localStorage.setItem('nyxVideoStamp',String(Date.now()));$('vnote').textContent='Playing: '+file.name;mark()}
+ catch{$('vnote').textContent='That video could not be saved. Try a smaller one.'}}
+function mark(){for(const c of $('vlib').children)c.classList.toggle('on',c.dataset.name===playing())}
+async function library(){const keys=(await nyxVideo.keys()).filter(k=>String(k).startsWith('lib:'));
+ thumbs.forEach(URL.revokeObjectURL);thumbs=[];$('vlib').textContent='';
+ for(const key of keys){const file=await nyxVideo.one(key),cell=document.createElement('div'),v=document.createElement('video'),x=document.createElement('button'),url=URL.createObjectURL(file);
+  thumbs.push(url);cell.dataset.name=file.name;v.muted=true;v.playsInline=true;v.preload='metadata';v.src=url+'#t=1';v.onclick=()=>use(file);
+  x.textContent='×';x.title='Remove';x.onclick=async()=>{await nyxVideo.remove(key);library()};cell.append(v,x);$('vlib').append(cell)}
+ mark()}
+$('vfile').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;let saved=0;
+ for(const f of files)try{await nyxVideo.add(f);saved++}catch{}
+ await library();if(saved)await use(files[0]);
+ if(saved<files.length)$('vnote').textContent=(files.length-saved)+' video(s) could not be saved.';e.target.value=''};
+library().catch(()=>{});
 </script>
 </body>
 </html>

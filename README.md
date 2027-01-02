@@ -9,7 +9,16 @@ Generative particle live wallpaper built around the original HTML animation.
 The copies of `forms.js` next to each `index.html` must stay identical.
 
 ## Backgrounds
-The app has three: **Signal** (the particle forms), **Depth** (your own pictures as a 3D cloud of grains that scatters and gathers) and **Doors** (an endless walk through six ASCII worlds, in colour or black and white). Pick one in the app. Depth and Doors need WebGL2.
+Pick one in the app:
+
+- **Signal**: the particle forms.
+- **Depth**: your own pictures as a 3D cloud of grains.
+- **Doors**: a walk through twelve ASCII worlds, in colour or black and white.
+- **Fractal**: six flights through endless shapes.
+- **Noir**: six black and white ASCII scenes.
+- **Forms**: flower, eye, clockwork and jellyfish built out of characters.
+
+Drag to look around, tap for the next scene (Doors: hold to walk faster). Everything except Signal needs WebGL2.
 
 ## Download NYX
 

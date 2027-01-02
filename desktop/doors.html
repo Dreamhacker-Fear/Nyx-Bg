@@ -8,10 +8,11 @@ body.wall #bar,body.render #bar,body.embed #bar{display:none}
 </style>
 <canvas id="c"></canvas>
 <div id="bar"><button id="sound">sound</button><button id="rec">record</button><button id="hide">hide</button></div>
+<script src="nyx.js"></script>
 <script>
 const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
 const RENDER=location.hash==='#render';const WALL=location.hash==='#wallpaper';if(WALL)document.body.classList.add('wall');if(parent!==window)document.body.classList.add('embed');if(RENDER)document.body.classList.add('render');
-const LEN=14,SPEED=2,WORLDS=6,LOOP=LEN*WORLDS/SPEED;
+const LEN=14,SPEED=2,WORLDS=12,LOOP=LEN*WORLDS/SPEED;
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;precision highp int;\n'+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p}
 const FULL=`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}`;
 // ---------- pass 1: the worlds, one ray for every character ----------
@@ -23,6 +24,26 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 float box(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
 float cyl(vec3 p,float r,float h){return max(length(p.xz)-r,abs(p.y)-h);}
+float cap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.))-r;}
+// a dragon, or a whale when it swims: head towards +z
+vec2 dragon(vec3 q){
+ if(length(q)>4.5)return vec2(length(q)-4.,14);
+ float d=cap(q,vec3(0,0,-.5),vec3(0,0,.7),.34);
+ d=min(d,cap(q,vec3(0,.05,.7),vec3(0,.45,1.45),.15));d=min(d,cap(q,vec3(0,.5,1.4),vec3(0,.42,1.95),.19));
+ for(int i=0;i<7;i++){float f=float(i);d=min(d,length(q-vec3(sin(T*3.-f*.7)*.09*f,sin(T*2.-f*.5)*.05*f,-.6-f*.27))-(.25-f*.03));}
+ vec2 r=vec2(d,14);
+ vec3 w=q;w.x=abs(w.x)-.25;float a=sin(T*4.)*.55,c=cos(a),s=sin(a);w.xy=mat2(c,-s,s,c)*w.xy;
+ float edge=.75-w.x*.34+abs(sin(w.x*4.))*.16;
+ float wing=max(max(abs(w.y)-.035,-w.x),max(w.x-2.1,max(w.z-.3,-w.z-edge)));
+ r=U(r,vec2(wing*.8,15));r=U(r,vec2(length(vec3(abs(q.x)-.13,q.y-.52,q.z-1.8))-.05,7));return r;}
+vec2 whale(vec3 q){
+ if(length(q)>5.)return vec2(length(q)-4.5,16);
+ float d=(length(q*vec3(1.5,1.8,.55))-.75)*.55;
+ q.y-=sin(T*1.5+q.z)*.12*max(0.,-q.z);
+ d=min(d,cap(q,vec3(0,0,-1.),vec3(0,.05,-2.),.14));
+ d=min(d,max(abs(q.y-.05)-.04,max(length(vec2(abs(q.x)-.35,q.z+2.15))-.34,-.1)));
+ d=min(d,max(abs(q.y+.25+abs(q.x)*.25)-.04,length(vec2(abs(q.x)-.75,q.z-.3+abs(q.x)*.5))-.35));
+ return vec2(d,16);}
 // materials: 1 floor 2 wall 3 frame 4 door 5 soft 6 leaf 7 glow 8 wood 9 water 10 stone
 vec2 map(vec3 p,int w,float open){
  vec2 d=vec2(1e3,0);
@@ -58,6 +79,34 @@ vec2 map(vec3 p,int w,float open){
   vec3 r=p;float id=floor(r.z/4.);r.z=mod(r.z,4.)-2.;float side=sign(r.x);float tall=2.5+hash(vec2(id,side))*5.;
   d=U(d,vec2(box(vec3(abs(r.x)-5.,r.y-tall,r.z),vec3(1.5,tall,1.7)),12));
   vec3 s2=p;s2.z=mod(s2.z+2.,6.)-3.;s2.x=abs(s2.x)-2.4;d=U(d,vec2(cyl(s2-vec3(0,1.4,0),.06,1.4),3));d=U(d,vec2(length(s2-vec3(-.2,2.85,0))-.2,7));
+ }else if(w==6){ // on the back of the night, following a dragon
+  d=U(d,dragon(p-vec3(sin(T*.5)*.9-.3,.55+sin(T*2.)*.12,camZ+4.3)));
+  d=U(d,vec2((p.y+3.5-noise(p.xz*.35)*1.6-noise(p.xz*1.1)*.5)*.6,5));
+  vec3 r=p;r.z=mod(r.z,7.)-3.5;r.x=abs(r.x)-7.;d=U(d,vec2((length(r.xz)-1.8+(r.y+1.)*.5)*.7,17));
+ }else if(w==7){ // under the sea
+  d=U(d,vec2(p.y+.6-noise(p.xz*.8)*.5,18));
+  vec3 wq=p-vec3(sin(T*.25)*2.5,3.5+sin(T*.7)*.3,camZ+6.5);d=U(d,whale(vec3(wq.z,wq.y,wq.x)*.8)*vec2(1.25,1));
+  vec3 r=p;float id=floor(r.z/1.7);r.z=mod(r.z,1.7)-.85;r.x=abs(r.x)-2.2-hash(vec2(id,sign(p.x)))*2.;r.x+=sin(r.y*2.+T+id)*.18;
+  d=U(d,vec2(cyl(r,.09,1.2+hash(vec2(id,3))*1.6)*.7,6));
+ }else if(w==8){ // bridge between planets
+  d=U(d,vec2(box(vec3(p.x,p.y+.1,mod(p.z,1.2)-.6),vec3(.95,.07,.45))-.03,19));
+  vec3 r=p;r.z=mod(r.z,3.)-1.5;r.x=abs(r.x)-1.1;d=U(d,vec2(length(r-vec3(0,.15,0))-.09,7));
+  vec3 a=p;float id=floor(a.z/3.5);a.z=mod(a.z,3.5)-1.75;a.x=abs(a.x)-4.-hash(vec2(id,sign(p.x)))*3.;a.y-=1.+sin(T*.4+id*2.)*2.;
+  d=U(d,vec2((length(a)-.55-noise(a.xy*5.)*.25)*.7,17));
+ }else if(w==9){ // desert pyramids
+  d=U(d,vec2(p.y+.05-noise(p.xz*vec2(.35,.9))*.22,20));
+  vec3 r=p;r.z=mod(r.z,11.)-5.5;r.x=abs(r.x)-7.5;d=U(d,vec2((max(abs(r.x),abs(r.z))+r.y*.9-3.6)*.6,21));
+  vec3 o2=p;o2.z=mod(o2.z,4.)-2.;o2.x=abs(o2.x)-2.4;d=U(d,vec2(box(o2-vec3(0,1.,0),vec3(.2,1.1,.2))-.04,21));d=U(d,vec2(length(o2-vec3(0,2.45,0))-.16,7));
+ }else if(w==10){ // snow and northern lights
+  d=U(d,vec2(p.y-noise(p.xz*.7)*.25,22));
+  vec3 r=p;float id=floor(r.z/2.6);r.z=mod(r.z,2.6)-1.3;r.x=abs(r.x)-2.4-hash(vec2(id,sign(p.x)))*2.5;
+  float tree=max(length(r.xz)-(2.6-r.y)*.34-abs(fract(r.y*2.)-.5)*.18,max(.25-r.y,r.y-2.6));
+  d=U(d,vec2(tree*.7,23));d=U(d,vec2(cyl(r-vec3(0,.2,0),.1,.3),8));
+ }else if(w==11){ // cave of fire
+  d=U(d,vec2(p.y+.5+sin(p.x*3.+T)*.03,24));
+  d=U(d,vec2(box(p-vec3(0,-.25,p.z),vec3(1.1,.22,1.))-noise(p.xz*4.)*.06,17));
+  d=U(d,vec2((4.2-length(vec2(p.x,p.y-.5))-noise(p.xz*1.4+p.y)*1.1)*.6,17));
+  vec3 r=p;r.z=mod(r.z,3.)-1.5;r.x=abs(r.x)-1.8;d=U(d,vec2(length(r-vec3(0,.9+sin(T*2.+p.z)*.2,0))-.15,7));
  }else{ // above the clouds
   float stone=box(vec3(p.x,p.y+.1,mod(p.z,1.6)-.8),vec3(1.,.09,.55))-.04;d=U(d,vec2(stone,10));
   d=U(d,vec2((p.y+1.6-noise(p.xz*.6+vec2(0,T*.15))*1.1)*.6,5));
@@ -71,13 +120,20 @@ vec3 sky(vec3 r,int w){
  if(w==3){vec3 m=normalize(vec3(.12,.27,1));float a=dot(r,m);vec3 c=mix(vec3(.16,.2,.42),vec3(.02,.03,.11),clamp(r.y*2.2,0.,1.))+stars;
   c+=vec3(.35,.38,.55)*pow(max(a,0.),40.);if(a>.985)c=vec3(.93,.93,1.)*(.75+.35*noise(r.xy*40.));return c;}
  if(w==4)return mix(vec3(.2,.08,.22),vec3(.02,.02,.07),clamp(r.y*3.,0.,1.));
+ if(w==6){vec3 m=normalize(vec3(-.35,.3,1));float a=dot(r,m);vec3 c=mix(vec3(.5,.2,.35),vec3(.02,.03,.12),clamp(r.y*2.5+.1,0.,1.))+stars+vec3(.4,.3,.35)*pow(max(a,0.),30.);if(a>.988)c=vec3(1.,.95,.85);return c;}
+ if(w==7){float ray=pow(noise(vec2(r.x*9.+T*.35,0)),3.)*smoothstep(-.1,.5,r.y);return mix(vec3(.01,.09,.14),vec3(.05,.42,.5),clamp(r.y*1.6+.2,0.,1.))+ray*.5;}
+ if(w==8){vec3 m=normalize(vec3(-.45,.28,1));float a=dot(r,m);vec3 c=vec3(.01,.01,.04)+step(.992,hash(floor(r.xy*150.)))*.9+vec3(.2,.05,.3)*noise(r.xy*3.)*.6;
+  vec2 q=(r.xy/r.z-m.xy/m.z);float ring=length(q*vec2(1,3.6)+vec2(0,q.x*1.2));if(a>.975)c=vec3(.85,.55,.35)*(.6+.4*sin(q.y*90.+noise(q*20.)*4.));if(ring>.3&&ring<.46&&(q.y<0.||a<=.975))c=vec3(.75,.7,.95)*(.5+.5*sin(ring*140.));return c;}
+ if(w==9){vec3 m=normalize(vec3(.05,.12,1));float a=dot(r,m);vec3 c=mix(vec3(1.,.45,.18),vec3(.16,.08,.3),clamp(r.y*2.6,0.,1.))+stars*.6;if(a>.982)c=vec3(1.,.85,.5);return c;}
+ if(w==11)return vec3(.06,.01,.01);
  float band=noise(vec2(r.x*5.+T*.2,r.y*2.))*smoothstep(0.,.25,r.y)*smoothstep(.75,.2,r.y);
- return mix(vec3(.45,.22,.4),vec3(.03,.03,.14),clamp(r.y*2.4,0.,1.))+vec3(.1,.8,.6)*band*.55+stars;}
+ return mix(w==10?vec3(.05,.1,.2):vec3(.45,.22,.4),vec3(.03,.03,.14),clamp(r.y*2.4,0.,1.))+vec3(.1,.8,.6)*band*(w==10?1.3:.55)+stars;}
 vec3 paint(vec3 p,vec3 n,float m,int w){
  if(m==1.)return w==1?vec3(.07,.27,.17)+noise(p.xz*6.)*.09:vec3(.42,.3,.62);
  if(m==2.)return w==0?vec3(.22,.2,.42)+.05*step(.5,fract(p.x*2.+p.z*2.)):vec3(.3,.17,.14);
  if(m==3.)return w==4?vec3(.25,.25,.34):vec3(.86,.8,.72);
- if(m==4.){vec3 c[6]=vec3[](vec3(.95,.7,.3),vec3(.3,.8,.65),vec3(.8,.3,.35),vec3(.75,.75,.95),vec3(.35,.5,.95),vec3(.95,.55,.75));
+ if(m==4.){vec3 c[12]=vec3[](vec3(.95,.7,.3),vec3(.3,.8,.65),vec3(.8,.3,.35),vec3(.75,.75,.95),vec3(.35,.5,.95),vec3(.95,.55,.75),
+   vec3(.9,.35,.25),vec3(.3,.7,.8),vec3(.6,.45,.95),vec3(.9,.6,.25),vec3(.7,.85,.95),vec3(1.,.45,.15));
   float panel=step(.08,abs(fract(p.y*1.1)-.5));return c[w]*(.75+.25*panel);}
  if(m==5.)return w==0?vec3(.55,.28,.5):vec3(.75,.65,.85);
  if(m==6.)return vec3(.08,.4,.3)+noise(p.xy*9.)*.18;
@@ -88,6 +144,17 @@ vec3 paint(vec3 p,vec3 n,float m,int w){
   return (.5+.45*cos(6.28*(k+vec3(0,.33,.67))))*(.35+.5*step(.14,fract(g.x)))*(fract(g.y)>.75+.2*hash(id.xx)?.15:1.);}
  if(m==12.){vec2 g=vec2(p.z*1.6,p.y*1.5);float lit=step(.72,hash(floor(g)+floor(p.x)))*step(.25,fract(g.x))*step(.3,fract(g.y));
   return vec3(.07,.07,.14)+vec3(1.,.75,.35)*lit*1.2;}
+ if(m==14.)return vec3(.75,.16,.22)*(.75+.35*step(.5,fract(p.z*5.)));
+ if(m==15.)return vec3(.95,.45,.25)*(.65+.45*step(.12,fract(p.x*2.2)));
+ if(m==16.)return n.y<-.2?vec3(.8,.88,.92):vec3(.06,.1,.28);
+ if(m==17.)return (w==11?vec3(.2,.09,.07):w==6?vec3(.16,.12,.24):vec3(.32,.27,.3))*(.7+.6*noise(p.xz*3.+p.y*2.));
+ if(m==18.)return vec3(.35,.4,.3)+noise(p.xz*8.)*.15;
+ if(m==19.)return vec3(.3,.35,.6);
+ if(m==20.)return vec3(.75,.48,.22)*(.85+.2*sin(p.x*5.+noise(p.xz)*6.));
+ if(m==21.)return vec3(.65,.4,.22)*(.75+.35*step(.14,fract(p.y*2.5)));
+ if(m==22.)return vec3(.62,.72,.9);
+ if(m==23.)return vec3(.06,.24,.2)+step(.7,noise(p.xz*7.+p.y*9.))*.5;
+ if(m==24.){float k=noise(p.xz*1.6+vec2(0,-T*.5))+noise(p.xz*5.-T*.3)*.4;return mix(vec3(.35,.03,.01),vec3(1.6,.8,.15),smoothstep(.55,1.,k));}
  return vec3(.5);}
 float glowAt(vec3 ro,vec3 rd,vec3 p,float far,float k){float t=clamp(dot(p-ro,rd),0.,far);vec3 d=ro+rd*t-p;return exp(-dot(d,d)*k);}
 void main(){
@@ -107,7 +174,7 @@ void main(){
   vec3 fly=vec3(sin(T*1.7)*.5,1.6+sin(T*2.6)*.22,(w==5?9.5:camZ+4.2+sin(T*.8)*.6));
   if(level==0)glow+=vec3(1.,.85,.5)*(glowAt(ro,rd,fly,far,60.)+glowAt(ro,rd,fly,far,5.)*.28)*(w==5?1.7:1.);
   for(int i=0;i<5;i++){float f=float(i);vec3 m=vec3(sin(f*7.+T*.3)*2.,1.+fract(f*.37+T*.06)*2.,2.+f*2.6);glow+=vec3(.5,.7,1.)*glowAt(ro,rd,m,far,220.)*.45;}
-  if(through){open=.55;ro=ro+rd*plane;ro.z=.001;w=(w+1)%6;continue;}
+  if(through){open=.55;ro=ro+rd*plane;ro.z=.001;w=(w+1)%12;continue;}
   if(!hit){col=sky(rd,w);break;}
   vec3 p=ro+rd*t;vec2 e=vec2(.01,0);
   vec3 n=normalize(vec3(map(p+e.xyy,w,open).x-map(p-e.xyy,w,open).x,map(p+e.yxy,w,open).x-map(p-e.yxy,w,open).x,map(p+e.yyx,w,open).x-map(p-e.yyx,w,open).x));
@@ -180,9 +247,7 @@ $('rec').onclick=()=>{if(recorder){recorder.stop();return}
 let paused=false,speed=1;
 window.nyxDesktop?.onSettings?.(l=>paused=!!l.paused);
 function sync(){try{speed=Number(localStorage.getItem('nyxDoorsSpeed'))||1;
- const m=localStorage.getItem('nyxDoorsLook')==='mono';if(m!==mono){mono=m;size()}
- const style=JSON.parse(localStorage.getItem('nyxLook'))?.style,page={signal:'index.html',depth:'depth.html'}[style];
- if(WALL&&parent===window&&page)location.replace(page+'#wallpaper')}catch{}}
+ const m=localStorage.getItem('nyxDoorsLook')==='mono';if(m!==mono){mono=m;size()}}catch{}}
 sync();setInterval(sync,1000);
 function tick(ms){if(paused){last=ms;requestAnimationFrame(tick);return}
  if(WALL&&ms-last<30){requestAnimationFrame(tick);return} // half rate as a wallpaper, for the battery

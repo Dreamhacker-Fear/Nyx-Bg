@@ -2,6 +2,7 @@ package com.dreamhacker.nyxsignal;
 
 import android.app.Activity;
 import android.app.WallpaperManager;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
@@ -35,7 +36,14 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (pending != null) pending.onReceiveValue(null);
                 pending = callback;
-                startActivityForResult(params.createIntent(), PICK_IMAGE);
+                Intent pick = params.createIntent();
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(pick, PICK_IMAGE);
+                } catch (android.content.ActivityNotFoundException e) {
+                    pending = null;
+                    return false;
+                }
                 return true;
             }
         });
@@ -55,7 +63,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (request == PICK_IMAGE && pending != null) {
-            pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            // some galleries answer with a list (ClipData) even for one picture
+            Uri[] picked = null;
+            if (result == RESULT_OK && data != null) {
+                ClipData list = data.getClipData();
+                if (list != null && list.getItemCount() > 0) {
+                    picked = new Uri[list.getItemCount()];
+                    for (int i = 0; i < picked.length; i++) picked[i] = list.getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    picked = new Uri[] { data.getData() };
+                }
+            }
+            pending.onReceiveValue(picked);
             pending = null;
         }
     }

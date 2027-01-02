@@ -1,6 +1,6 @@
 {
   "name": "nyx-signal-desktop",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "NYX SIGNAL standalone desktop wallpaper",
   "main": "main.js",
   "author": "Dreamhacker-Fear",
@@ -22,6 +22,10 @@
       "index.html",
       "depth.html",
       "doors.html",
+      "fractal.html",
+      "noir.html",
+      "ascii.html",
+      "nyx.js",
       "forms.js",
       "build/icon.png"
     ],

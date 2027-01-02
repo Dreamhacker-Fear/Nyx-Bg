@@ -40,6 +40,7 @@ body.wall #c,body.wall #hud{height:100%}
 <div class="row" id="colours"><span>COLOUR</span></div>
 <div class="row"><span>VIEW</span><button id="spin">spin</button><button id="hide">hide buttons</button></div>
 </div></div>
+<script src="nyx.js"></script>
 <script>
 const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
 const fail=m=>{document.getElementById('top').textContent=m;throw new Error(m)};
@@ -165,7 +166,9 @@ $('open').onclick=()=>{const o=$('ui').classList.toggle('open');$('open').innerH
 $('hide').onclick=()=>{document.body.classList.add('wall');resize()};
 addEventListener('dblclick',()=>{if(!WALL&&document.body.classList.contains('wall')){document.body.classList.remove('wall');resize()}});
 const WALL=location.hash==='#wallpaper';if(WALL)document.body.classList.add('wall');if(parent!==window)document.body.classList.add('embed');
-$file.onchange=async e=>{const got=[];for(const file of[...e.target.files].slice(0,4)){try{got.push(await createImageBitmap(file,{imageOrientation:'from-image'}))}catch(err){}}
+$file.onchange=async e=>{const got=[];for(const file of[...e.target.files].slice(0,4)){try{got.push(await createImageBitmap(file,{imageOrientation:'from-image'}))}catch(err){
+  try{const i=new Image();i.src=URL.createObjectURL(file);await i.decode();got.push(await createImageBitmap(i))}catch(e2){}}}
+ if(!got.length&&e.target.files.length){$('top').textContent='that picture format cannot be read, try a jpg or png';setTimeout(()=>$('top').textContent='NYX DEPTH',4000)}
  if(!got.length)return;pictures=own?[...pictures,...got].slice(-4):got;own=true;e.target.value='';next(Math.max(0,pictures.length-got.length))};
 
 // ---------- trackers: a few real grains, followed and labelled ----------
@@ -221,8 +224,5 @@ async function restore(){const cfg=read('nyxDepth');if(cfg&&cfg!==seenCfg){seenC
 for(const e of['click','input'])$('ui').addEventListener(e,()=>setTimeout(saveCfg));
 const picked=$file.onchange;$file.onchange=async e=>{await picked(e);savePics()};
 load(pictures[0]);since=1;strip();restore();requestAnimationFrame(frame);
-if(WALL&&parent===window)setInterval(()=>{restore();
- // Android: the app screen can switch the wallpaper back to Signal
- let style;try{style=JSON.parse(read('nyxLook')).style}catch{}
- const page={signal:'index.html',doors:'doors.html'}[style];if(page)location.replace(page+'#wallpaper')},1500);
+if(WALL&&parent===window)setInterval(restore,1500);
 </script>

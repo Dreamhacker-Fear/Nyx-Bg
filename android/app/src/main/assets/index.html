@@ -28,6 +28,7 @@ button:focus-visible{outline:2px solid var(--ice)}
 <button id="next">start over</button>
 <button id="tilt" style="top:calc(env(safe-area-inset-top,0px) + 58px)">tilt on</button>
 <script src="forms.js"></script>
+<script src="nyx.js"></script>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const TAU=Math.PI*2,N=innerWidth<600?3500:7000,$=id=>document.getElementById(id);
@@ -85,7 +86,7 @@ setInterval(()=>{if(finger||document.hidden||paused)return;finger={x:W/2+rnd(-R,
 addEventListener('devicemotion',onShake);addEventListener('deviceorientation',onTilt);
 // Android: the app screen saves the look, the wallpaper picks it up
 let seen='';
-function readLook(){const raw=localStorage.getItem('nyxLook');if(raw&&raw!==seen&&parent===window){seen=raw;const s=JSON.parse(raw);const page={depth:'depth.html',doors:'doors.html'}[s.style];if(page&&location.hash==='#wallpaper'){location.replace(page+'#wallpaper');return}applyLook({...s,image:s.image||''})}}
+function readLook(){const raw=localStorage.getItem('nyxLook');if(raw&&raw!==seen&&parent===window){seen=raw;const s=JSON.parse(raw);applyLook({...s,image:s.image||''})}}
 readLook();setInterval(readLook,1000);
 </script>
 </body>

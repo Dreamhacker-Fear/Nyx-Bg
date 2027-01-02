@@ -1,0 +1,112 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>NYX ASCII</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#040308;color:#cfc8e8;font:11px ui-monospace,Menlo,monospace}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;left:0;right:0;bottom:0;background:#08070ee8;border-top:1px solid #201c30;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#code{height:90px;overflow:hidden;white-space:pre;color:#8d86ad;line-height:15px}
+#name{color:#8fe8c0;margin-bottom:5px}
+#bar{display:flex;gap:6px;margin-top:8px}
+button,input{background:none;border:1px solid #2d2845;color:inherit;font:inherit;padding:8px 10px}
+input{flex:1;min-width:0}
+body.wall #panel{display:none}
+</style>
+<canvas id="c"></canvas>
+<div id="panel"><div id="name"></div><div id="code"></div><div id="bar"><input id="word" maxlength="14" placeholder="type: it builds from your word"><button id="next">next</button><button id="hide">hide</button></div></div>
+<script src="nyx.js"></script>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),$=id=>document.getElementById(id),N=innerWidth<700?5200:9000,TAU=Math.PI*2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,v)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)},lerp=(a,b,k)=>a+(b-a)*k;
+const rnd=(i,s=0)=>{const v=Math.sin(i*127.1+s*311.7)*43758.5453;return v-Math.floor(v)};
+const COL=['#ff5fa2','#ff9cc6','#c2286b','#3fd68f','#1f8f62','#f4efe6','#a9a3b8','#8b7cff','#4fd6ff','#ffc25a','#b9772c','#ff4d5a'];
+let W,H,dpr,S,CY,cell,atlas,word='NYX';
+function makeAtlas(){const chars=[...new Set((word+'.:+*#@&%o=~'))];atlas={chars,map:new Map(chars.map((c,i)=>[c,i]))};const s=Math.ceil(cell*dpr*1.5);atlas.s=s;const a=atlas.cv=document.createElement('canvas');a.width=s*chars.length;a.height=s*COL.length;const x=a.getContext('2d');
+ x.font=`bold ${Math.round(cell*dpr*1.15)}px ui-monospace,Menlo,monospace`;x.textAlign='center';x.textBaseline='middle';COL.forEach((col,j)=>{x.fillStyle=col;chars.forEach((c,i)=>x.fillText(c,i*s+s/2,j*s+s/2))})}
+function size(){dpr=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;const ph=document.body.classList.contains('wall')?0:165;S=Math.min(W*.46,(H-ph)*.42);CY=(H-ph)/2+8;cell=Math.max(6,Math.min(9,W/60));makeAtlas()}
+addEventListener('resize',size);
+
+// ---------- each scene says where character number i lives. return: [x,y,z,colour,born] ----------
+const out=[0,0,0,0,0];
+const put=(x,y,z,c,born)=>{out[0]=x;out[1]=y;out[2]=z;out[3]=c;out[4]=born;return out};
+function bloom(i,u,t,age){
+ const open=smooth(2,11,age),a=rnd(i,1),b=rnd(i,2);
+ if(u<.07){const s=a;return put(Math.sin(s*3)*.07+Math.cos(b*TAU)*.022,1.15-s*1.05,Math.sin(b*TAU)*.022,s>.5?3:4,s*1.6)}
+ if(u<.17){const side=u<.12?-1:1,s=a,w=(b*2-1)*Math.sin(Math.PI*s)*.17,y0=side<0?.72:.52;
+  return put(side*s*.62,y0-Math.sin(s*2.4)*.16+w*.5+Math.sin(t*1.3+side)*.02*s,w*.9,Math.abs(w)<.015?4:3,1.1+s*1.2)}
+ const p=Math.floor((u-.17)/.83*22),layer=p/22,turn=p*2.39996,s=rnd(i,5)<.25?1-a*.03:Math.sqrt(a),q=b*2-1;
+ const lean=lerp(.08,.16+layer*1.05,open),len=.3+layer*.42,width=Math.sin(Math.PI*Math.min(.93,s*.82+.06))*(.36+layer*.28);
+ const r=s*len*Math.sin(lean)+.03+s*q*q*.04,y=.1-s*len*Math.cos(lean)+q*q*width*.22-Math.pow(s,4)*.09*layer*open;
+ const az=turn+q*width/(r+.22)*.75,breath=1+Math.sin(t*1.6+layer*4)*.018*open;
+ return put(Math.cos(az)*r*breath,y,Math.sin(az)*r*breath,s>.88||Math.abs(q)>.86?1:s<.55||Math.abs(q)<.4?2:0,2+layer*5+s*1.5)}
+function eye(i,u,t,age,gaze){
+ const blink=Math.pow(Math.max(0,Math.sin(t*.9)),60),open=smooth(1.5,4,age)*(1-blink),lid=x=>.52*Math.pow(Math.max(0,1-x*x/1.04),.72);
+ const a=rnd(i,1),b=rnd(i,2);
+ if(u<.16){const x=a*2.04-1.02,top=u<.09,y=(top?-lid(x):lid(x))*open+(b-.5)*.025;
+  return put(x,y,.35,top?7:6,a*1.5)}
+ if(u<.24){const k=Math.floor(a*26)/26,x=k*1.9-.95,len=b*(.22+.1*Math.sin(k*7));return put(x+x*len*.6,-lid(x)*open-len,.35,7,1.5+b)}
+ // the eyeball: a front-facing dome, with the iris turned towards the finger
+ const rr=Math.sqrt(a),th=b*TAU,iris=u<.62,gx=gaze[0]*.34,gy=gaze[1]*.22;
+ if(iris){const r=.045*(1+Math.sin(t*2)*.25)+.1+rr*.24,fib=Math.sin(th*23+rr*9);const x=gx+Math.cos(th)*r,y=gy+Math.sin(th)*r;
+  const glint=Math.hypot(x-gx+.12,y-gy+.12)<.06;const inside=Math.abs(y)<lid(x)*open-.01;
+  return put(inside?x:x*.9,inside?y:(y<0?-1:1)*lid(x)*open,.42-r*r,glint?5:r>.31?7:fib>.2?9:10,3+rr*2)}
+ const x=rr*Math.cos(th)*.98,yy=rr*Math.sin(th),y=yy*lid(x)*1.02*open;
+ if(Math.hypot(x-gx,y-gy)<.36)return put(x,(yy<0?-1:1)*lid(x)*open,.35,6,2);
+ const vein=Math.abs(Math.sin(yy*11+x*3)+Math.sin(x*7))<.07&&Math.abs(x)>.5;
+ return put(x,y,.4-x*x*.35-y*y*.3,vein?11:Math.abs(yy)>.72?6:5,2+a*2)}
+function clock(i,u,t,age){
+ const d=new Date(),a=rnd(i,1),b=rnd(i,2),ring=(r,th,z,c,born)=>put(Math.cos(th)*r,Math.sin(th)*r,z,c,born);
+ if(u<.42){const k=Math.floor(u/.42*4),[cx,cy,R,teeth,speed]=[[-.27,.17,.34,18,.5],[.31,.21,.25,13,-.69],[.14,-.31,.3,16,-.56],[-.34,-.33,.18,10,.94]][k];
+  const th=a*TAU,spoke=b<.2,tooth=Math.sin(th*teeth)>0?1.13:1,r=spoke?a*R:R*(b<.75?tooth-(b-.2)*.08:.28+b*.1),an=(spoke?Math.floor(rnd(i,3)*5)/5*TAU:th)+t*speed;
+  return put(cx+Math.cos(an)*r,cy+Math.sin(an)*r,-.14+k*.025,k%2?10:9,k*1.1+a*.8)}
+ if(u<.68){const r=.84+b*.13,th=a*TAU;return ring(r,th,(b-.5)*.1,b<.3?10:9,4.6+a*1.6)}
+ if(u<.76){const k=Math.floor(a*60),len=k%5?.04:.11;return ring(.8-b*len,k/60*TAU,.06,k%5?6:5,6.2+k/60)}
+ const s=d.getSeconds()+d.getMilliseconds()/1000,m=d.getMinutes()+s/60,h=d.getHours()%12+m/60;
+ const[turn,len,wide,col,z]=u<.85?[h/12,.44,.045,5,.14]:u<.95?[m/60,.68,.028,5,.18]:[s/60,.74,.008,11,.22];
+ const th=turn*TAU-Math.PI/2,al=a*len-.1,sd=(b-.5)*wide*2*(1-a*.7);
+ return put(Math.cos(th)*al-Math.sin(th)*sd,Math.sin(th)*al+Math.cos(th)*sd,z,col,7.6+a*.6)}
+function jelly(i,u,t,age,gaze){
+ const a=rnd(i,1),b=rnd(i,2),beat=Math.sin(t*2.2),wide=.52*(1-beat*.13),tall=.46*(1+beat*.12),top=-.3-beat*.05+gaze[1]*.18,cx=gaze[0]*.28;
+ if(u<.42){const v=Math.acos(1-a*.98),th=b*TAU,rib=Math.abs(Math.sin(th*8))<.25;return put(cx+Math.sin(v)*Math.cos(th)*wide,top-Math.cos(v)*tall,Math.sin(v)*Math.sin(th)*wide,rib?5:v>1.25?1:7,a*2.5)}
+ if(u<.48){const th=a*TAU,f=1+Math.sin(th*16+t*4)*.04;return put(cx+Math.cos(th)*wide*f,top+b*.045,Math.sin(th)*wide*f,1,2.5+a)}
+ if(u<.93){const arm=u<.62,n=arm?4:14,k=Math.floor(rnd(i,3)*n),th=k/n*TAU+(arm?.4:0),s=a,r=arm?.11+Math.sin(s*14-t*3+k)*.03:wide*.92*(1-s*.25);
+  const sway=Math.sin(s*7-t*2.6+k)*.09*s;return put(cx+Math.cos(th)*r+sway-gaze[0]*s*s*.3+(arm?(b-.5)*.05:0),top+s*(arm?.75:1.2+.2*Math.sin(k*5)),Math.sin(th)*r+Math.cos(s*6-t*2+k)*.08*s,arm?0:s>.6?7:8,3+s*3.5)}
+ const y=1.2-((t*.09*(.5+b)+a)%1)*2.5;return put((a-.5)*2+Math.sin(t+i)*.03,y,(b-.5)*1.4,8,4+b*3)}
+const SCENES=[['bloom.js > grow()',bloom,-.62,1.3],['eye.js > watch()',eye,0,.9],['clockwork.js > assemble()',clock,-.12,1],['jellyfish.js > swim()',jelly,-.12,1]];
+
+// ---------- characters: they walk to wherever the scene wants them ----------
+const X=new Float32Array(N),Y=new Float32Array(N),Z=new Float32Array(N);for(let i=0;i<N;i++){X[i]=rnd(i,7)*2-1;Y[i]=1.3+rnd(i,8);Z[i]=rnd(i,9)-.5}
+let scene=0,age=0,t=0,yaw=0,dragYaw=0,dragPitch=0,finger=null,gaze=[0,0],lines=[],frame=0,last=0;
+function setScene(n){scene=(n+SCENES.length)%SCENES.length;age=0;dragYaw=dragPitch=0;lines=SCENES[scene][1].toString().split('\n');$('name').textContent='● '+SCENES[scene][0]}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);finger={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false}};
+cv.onpointermove=e=>{if(!finger){if(e.pointerType==='mouse')gaze=[clamp((e.clientX-W/2)/S,-1,1),clamp((e.clientY-CY)/S,-1,1)];return}
+ if(Math.hypot(e.clientX-finger.sx,e.clientY-finger.sy)>10)finger.moved=true;if(finger.moved&&SCENES[scene][1]!==eye){dragYaw+=(e.clientX-finger.x)*.008;dragPitch=clamp(dragPitch+(e.clientY-finger.y)*.005,-.8,.8)}finger.x=e.clientX;finger.y=e.clientY};
+cv.onpointerup=()=>{if(finger&&!finger.moved)setScene(scene+1);finger=null};cv.onpointercancel=()=>finger=null;
+$('next').onclick=()=>setScene(scene+1);
+$('word').oninput=e=>{word=e.target.value.replace(/\s/g,'')||'NYX';makeAtlas()};
+$('hide').onclick=()=>{document.body.classList.add('wall');size()};
+addEventListener('dblclick',()=>{if(!WALL&&parent===window){document.body.classList.remove('wall');size()}});
+const WALL=location.hash==='#wallpaper';if(WALL||parent!==window)document.body.classList.add('wall');
+let paused=false;window.nyxDesktop?.onSettings?.(l=>paused=!!l.paused);
+const order=new Uint16Array(N),depth=new Float32Array(N),px=new Float32Array(N),py=new Float32Array(N),colour=new Uint8Array(N),glyph=new Uint8Array(N),scale=new Float32Array(N);
+function tick(ms){if(paused){last=ms;requestAnimationFrame(tick);return}
+ if(WALL&&ms-last<30){requestAnimationFrame(tick);return}
+ const dt=Math.min(3,(ms-last)/16.667)||1;last=ms;t+=dt/60;age+=dt/60;frame++;
+ if(!finger&&age>22&&document.activeElement!==$('word'))setScene(scene+1);
+ if(finger){gaze=[clamp((finger.x-W/2)/S,-1,1),clamp((finger.y-CY)/S,-1,1)]}
+ const[,fn,tilt,zoom]=SCENES[scene];
+ const turn=fn===eye?Math.sin(t*.4)*.06:fn===clock?Math.sin(t*.35)*.38:fn===jelly?Math.sin(t*.25)*.5:t*.22;
+ const cy=Math.cos(turn+dragYaw),sy=Math.sin(turn+dragYaw),cp=Math.cos(tilt+dragPitch),sp=Math.sin(tilt+dragPitch),wl=[...word];
+ g.globalCompositeOperation='source-over';g.fillStyle='rgba(4,3,8,.5)';g.fillRect(0,0,cv.width,cv.height);
+ for(let i=0;i<N;i++){const h=fn(i,(i+.5)/N,t,age,gaze),born=age>h[4],k=1-Math.pow(1-(born?.035+rnd(i,4)*.06:.006),dt);
+  X[i]+=(h[0]-X[i])*k;Y[i]+=(h[1]-Y[i])*k;Z[i]+=(h[2]-Z[i])*k;
+  const x=X[i]*cy+Z[i]*sy,z0=Z[i]*cy-X[i]*sy,y=Y[i]*cp-z0*sp,z=Y[i]*sp+z0*cp,d=3.4/(3.4-z);
+  px[i]=W/2+x*S*zoom*d;py[i]=CY+(y-(fn===bloom?.22:0))*S*zoom*d;depth[i]=z;colour[i]=h[3];scale[i]=d*(born?1:.6);
+  // near the front the word shows through; further back it thins to dots
+  glyph[i]=atlas.map.get(!born?'.':z>.18?wl[i%wl.length]:z>-.22?'*+=#%o@&'[i%8]:'.:~+'[i%4])??0}
+ order.sort((a,b)=>depth[a]-depth[b]);
+ const s=atlas.s;for(let j=0;j<N;j++){const i=order[j],size=s/dpr*scale[i];g.globalAlpha=clamp(.62+depth[i]*.55,.22,1);
+  g.drawImage(atlas.cv,glyph[i]*s,colour[i]*s,s,s,(px[i]-size/2)*dpr,(py[i]-size/2)*dpr,size*dpr,size*dpr)}
+ g.globalAlpha=1;
+ if(frame%4===0){const at=Math.min(lines.length,Math.floor(age*3)+1),from=Math.max(0,at-6);$('code').textContent=lines.slice(from,at).map((l,k)=>String(from+k+1).padStart(3)+'  '+l).join('\n')}
+ requestAnimationFrame(tick)}
+for(let i=0;i<N;i++)order[i]=i;size();setScene(0);requestAnimationFrame(tick);
+</script>

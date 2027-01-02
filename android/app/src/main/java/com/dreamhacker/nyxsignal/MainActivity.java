@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient()); // keep page changes inside the app
         web.addJavascriptInterface(new Bridge(), "NyxAndroid");
         web.setWebChromeClient(new WebChromeClient() {

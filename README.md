@@ -17,6 +17,7 @@ Pick one in the app:
 - **Fractal**: six flights through endless shapes.
 - **Noir**: six black and white ASCII scenes.
 - **Forms**: flower, eye, clockwork and jellyfish built out of characters.
+- **Video**: any video from your own device, looping without sound.
 
 Drag to look around, tap for the next scene (Doors: hold to walk faster). Everything except Signal needs WebGL2.
 

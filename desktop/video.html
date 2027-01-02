@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>NYX Video</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#8e8d94;font:13px system-ui,sans-serif}
+video{width:100%;height:100%;object-fit:contain;display:block}video.fill{object-fit:cover}
+p{position:fixed;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:20px}p[hidden]{display:none}</style>
+<video id="v" muted loop playsinline autoplay></video><p id="empty" hidden>No video yet. Choose one in the NYX app.</p>
+<script src="nyx.js"></script>
+<script src="videostore.js"></script>
+<script>
+// plays the video you picked; it stays on this device
+const v=document.getElementById('v'),empty=document.getElementById('empty');let stamp=null,paused=false;
+window.nyxDesktop?.onSettings?.(l=>{paused=!!l.paused;run()});
+const run=()=>{if(paused||document.hidden)v.pause();else v.play().catch(()=>{})};
+document.addEventListener('visibilitychange',run);
+async function check(){let s='',fit='';try{s=localStorage.getItem('nyxVideoStamp')||'';fit=localStorage.getItem('nyxVideoFit')}catch{}
+ v.classList.toggle('fill',fit==='fill');
+ if(s===stamp)return;stamp=s;const file=await nyxVideo.get().catch(()=>null);
+ empty.hidden=!!file;if(v.src)URL.revokeObjectURL(v.src);
+ if(file){v.src=URL.createObjectURL(file);run()}else v.removeAttribute('src')}
+v.onerror=()=>{empty.textContent='This video cannot be played here. Try an MP4.';empty.hidden=false};
+v.onloadeddata=()=>empty.hidden=true;
+check();setInterval(check,1000);
+</script>

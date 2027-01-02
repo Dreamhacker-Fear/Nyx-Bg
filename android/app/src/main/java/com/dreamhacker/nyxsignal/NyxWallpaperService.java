@@ -47,6 +47,7 @@ public class NyxWallpaperService extends WallpaperService {
             web.getSettings().setJavaScriptEnabled(true);
             web.getSettings().setDomStorageEnabled(true);
             web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            web.getSettings().setAllowFileAccessFromFileURLs(true);
             // without a client the WebView hands "go to depth.html" to Android and stays on Signal
             web.setWebViewClient(new WebViewClient());
             web.loadUrl("file:///android_asset/index.html#wallpaper");

@@ -20,7 +20,7 @@ async function check(){let s='',fit='';try{s=localStorage.getItem('nyxVideoStamp
  const file=clip?null:await nyxVideo.get().catch(()=>null);
  // a built-in clip, your own video, or the first clip if nothing is chosen yet
  empty.hidden=true;if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src);
- const colour=clip==='nyx-clip-3';document.body.classList.toggle('paint',colour);
+ const colour=clip==='nyx-clip-3';document.body.classList.add('paint');document.body.dataset.painted=colour?'1':'';
  v.src=colour?COLOUR3:file?URL.createObjectURL(file):'clips/'+(clip||'nyx-clip-1')+'.mp4';run()}
 v.onerror=()=>{empty.textContent='This video cannot be played here. Try an MP4.';empty.hidden=false};
 v.onloadeddata=()=>empty.hidden=true;

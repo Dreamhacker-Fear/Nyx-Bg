@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        // the colour brush reads frames of the built-in clips; only bundled pages are ever loaded here
+        settings.setAllowFileAccessFromFileURLs(true);
         web.setWebViewClient(new WebViewClient()); // keep page changes inside the app
         web.addJavascriptInterface(new Bridge(), "NyxAndroid");
         web.setWebChromeClient(new WebChromeClient() {

@@ -128,12 +128,12 @@ const CLIPS=Array.from({length:9},(_,i)=>'nyx-clip-'+(i+1));
 function useClip(name){try{localStorage.setItem('nyxVideoClip',name);localStorage.setItem('nyxVideoStamp',String(Date.now()))}catch{}$('vnote').textContent='Playing: clip '+name.split('-')[2];mark()}
 async function use(file){try{await nyxVideo.set(file);localStorage.setItem('nyxVideoClip','');localStorage.setItem('nyxVideoName',file.name);localStorage.setItem('nyxVideoStamp',String(Date.now()));$('vnote').textContent='Playing: '+file.name;mark()}
  catch{$('vnote').textContent='That video could not be saved. Try a smaller one.'}}
-function mark(){for(const c of $('vlib').children)c.classList.toggle('on',c.dataset.name===playing());$('vbrush').hidden=playing()!=='nyx-clip-3'}
+function mark(){for(const c of $('vlib').children)c.classList.toggle('on',c.dataset.name===playing());$('vbrush').hidden=false}
 try{$('brush').value=localStorage.getItem('nyxBrush')||3}catch{}
 $('brush').oninput=e=>{try{localStorage.setItem('nyxBrush',e.target.value)}catch{}};
 async function library(){const keys=(await nyxVideo.keys()).filter(k=>String(k).startsWith('lib:'));
  thumbs.forEach(URL.revokeObjectURL);thumbs=[];$('vlib').textContent='';
- for(const name of CLIPS){const cell=document.createElement('div'),im=document.createElement('img');cell.dataset.name=name;im.src='clips/'+name+'.jpg';im.alt='Clip '+name.split('-')[2];im.onclick=()=>useClip(name);cell.append(im);if(name==='nyx-clip-3'){const tag=document.createElement('b');tag.textContent='🖌 colour';cell.append(tag)}$('vlib').append(cell)}
+ for(const name of CLIPS){const cell=document.createElement('div'),im=document.createElement('img');cell.dataset.name=name;im.src='clips/'+name+'.jpg';im.alt='Clip '+name.split('-')[2];im.onclick=()=>useClip(name);cell.append(im);if(name==='nyx-clip-3'){const tag=document.createElement('b');tag.textContent='★ real colour';cell.append(tag)}$('vlib').append(cell)}
  for(const key of keys){const file=await nyxVideo.one(key),cell=document.createElement('div'),v=document.createElement('video'),x=document.createElement('button'),url=URL.createObjectURL(file);
   thumbs.push(url);cell.dataset.name=file.name;v.muted=true;v.playsInline=true;v.preload='metadata';v.src=url+'#t=1';v.onclick=()=>use(file);
   x.textContent='×';x.title='Remove';x.onclick=async()=>{await nyxVideo.remove(key);library()};cell.append(v,x);$('vlib').append(cell)}
